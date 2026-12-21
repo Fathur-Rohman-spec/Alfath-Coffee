@@ -49,8 +49,9 @@ const labelTampil = (i: number) => props.points.length <= 8 || i % 2 === 0
   <svg class="garis" :viewBox="`0 0 ${W} ${H}`" role="img" :aria-label="deskripsi" preserveAspectRatio="none">
     <defs>
       <linearGradient id="isi-area" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#0b3516" stop-opacity="0.25" />
-        <stop offset="100%" stop-color="#0b3516" stop-opacity="0" />
+        <stop offset="0%" stop-color="#4ade80" stop-opacity="0.38" />
+        <stop offset="65%" stop-color="#ccffc1" stop-opacity="0.18" />
+        <stop offset="100%" stop-color="#ccffc1" stop-opacity="0" />
       </linearGradient>
     </defs>
     <g class="kisi">
@@ -64,7 +65,7 @@ const labelTampil = (i: number) => props.points.length <= 8 || i % 2 === 0
     <path :d="area" fill="url(#isi-area)" />
     <path :d="garis" class="jalur" />
     <g v-for="(t, i) in xy" :key="i">
-      <circle :cx="t.x" :cy="t.y" r="3.5" class="titik">
+      <circle :cx="t.x" :cy="t.y" r="3" class="titik">
         <title>{{ points[i].label }}: {{ formatRupiah(points[i].value) }}</title>
       </circle>
       <text v-if="labelTampil(i)" class="teks" :x="t.x" :y="H - 6" text-anchor="middle">{{ points[i].label }}</text>
@@ -74,8 +75,8 @@ const labelTampil = (i: number) => props.points.length <= 8 || i % 2 === 0
 
 <style scoped>
 .garis { width: 100%; height: 220px; display: block; }
-.kisi line { stroke: var(--color-border); stroke-width: 1; }
+.kisi line { stroke: #f1f5f9; stroke-width: 1; }
 .teks { fill: var(--color-muted); font-size: 11px; }
 .jalur { fill: none; stroke: var(--color-primary); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
-.titik { fill: var(--color-primary); }
+.titik { fill: var(--color-primary); opacity: 0.85; }
 </style>
