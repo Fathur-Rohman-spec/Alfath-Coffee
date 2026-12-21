@@ -11,7 +11,7 @@ const lihatNota = ref(false)
 </script>
 
 <template>
-  <section class="kartu">
+  <section class="card kartu">
     <div class="ikon" aria-hidden="true">✓</div>
     <h2>Pesanan berhasil disimpan</h2>
     <p class="nomor">#{{ order.nomor_order }}</p>
@@ -32,11 +32,11 @@ const lihatNota = ref(false)
     </dl>
 
     <div class="aksi">
-      <button type="button" class="btn" @click="lihatNota = true">
-        Cetak Nota
+      <button type="button" class="btn btn-primary" @click="lihatNota = true">
+        ✓ Cetak Nota
       </button>
-      <button type="button" class="btn primary" @click="$emit('baru')">
-        Pesanan Baru
+      <button type="button" class="btn btn-secondary" @click="$emit('baru')">
+        + Pesanan Baru
       </button>
     </div>
 
@@ -50,74 +50,50 @@ const lihatNota = ref(false)
 
 <style scoped>
 .kartu {
-  background: var(--color-surface);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
-  padding: var(--space-4);
+  padding: 32px;
   display: grid;
-  gap: var(--space-3);
+  gap: 16px;
   justify-items: center;
   max-width: 480px;
-  margin: var(--space-4) auto;
+  margin: 24px auto;
   text-align: center;
 }
 
 .ikon {
-  width: 64px;
-  height: 64px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   background: var(--color-accent);
-  color: var(--color-success);
+  color: var(--color-primary);
   display: grid;
   place-items: center;
-  font-size: 2rem;
+  font-size: 1.5rem;
+  font-weight: 700;
 }
 
-h2 {
-  margin: 0;
-}
+h2 { margin: 0; font-size: 1.25rem; font-weight: 700; }
 
 .nomor {
   margin: 0;
-  font-size: 1.75rem;
+  font-size: 1.5rem;
   font-weight: 700;
   color: var(--color-primary);
 }
 
 .rincian {
-  margin: 0;
+  margin: 4px 0;
   width: 100%;
   display: grid;
-  gap: var(--space-2);
-}
-
-.rincian div {
-  display: flex;
-  justify-content: space-between;
-}
-
-.rincian dt,
-.rincian dd {
-  margin: 0;
-}
-
-.aksi {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.btn {
-  min-height: 48px;
-  padding: var(--space-2) var(--space-4);
+  gap: 8px;
+  background: var(--color-surface-muted);
   border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
+  padding: 14px 16px;
+  font-size: 0.875rem;
 }
+.rincian div { display: flex; justify-content: space-between; }
+.rincian dt { margin: 0; color: var(--color-muted); }
+.rincian dd { margin: 0; font-weight: 600; }
 
-.btn.primary {
-  background: var(--color-primary);
-  color: var(--color-primary-contrast);
-  border-color: transparent;
-  font-weight: 600;
-}
+.aksi { display: flex; gap: 10px; width: 100%; justify-content: center; flex-wrap: wrap; }
+.aksi .btn { flex: 1 1 140px; min-height: 44px; }
 </style>

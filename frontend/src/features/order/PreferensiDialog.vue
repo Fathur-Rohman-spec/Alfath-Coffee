@@ -105,8 +105,8 @@ function simpan() {
       </label>
 
       <div class="actions">
-        <button type="button" class="btn" @click="emit('close')">Batal</button>
-        <button type="submit" class="btn primary">Simpan</button>
+        <button type="button" class="btn btn-outline" @click="emit('close')">Batal</button>
+        <button type="submit" class="btn btn-primary">Simpan</button>
       </div>
     </form>
   </div>
@@ -116,7 +116,7 @@ function simpan() {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.4);
+  background: rgba(17, 24, 39, 0.45);
   display: grid;
   place-items: center;
   padding: var(--space-3);
@@ -125,7 +125,8 @@ function simpan() {
 
 .dialog {
   background: var(--color-surface);
-  border-radius: var(--radius);
+  border-radius: 16px;
+  box-shadow: var(--shadow-elevated);
   padding: var(--space-4);
   width: 100%;
   max-width: 440px;
@@ -133,10 +134,7 @@ function simpan() {
   gap: var(--space-3);
 }
 
-h2 {
-  margin: 0;
-  font-size: 1.125rem;
-}
+h2 { margin: 0; font-size: 1.125rem; font-weight: 700; }
 
 fieldset {
   border: 0;
@@ -153,70 +151,40 @@ legend {
   padding: 0;
 }
 
-.grup {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-}
+.grup { display: flex; gap: var(--space-2); align-items: center; }
 
 .opsi {
-  min-height: 44px;
-  min-width: 44px;
+  min-height: 40px;
+  min-width: 40px;
   flex: 1;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 
 .opsi.aktif {
   background: var(--color-accent);
-  border-color: var(--color-success);
+  border-color: var(--color-primary);
   color: var(--color-primary);
   font-weight: 600;
 }
 
-.opsi.bulat {
-  flex: 0 0 44px;
-  font-size: 1.25rem;
-}
+.opsi.bulat { flex: 0 0 40px; font-size: 1.25rem; }
 
-.nilai {
-  min-width: 48px;
-  text-align: center;
-  font-weight: 600;
-}
+.nilai { min-width: 48px; text-align: center; font-weight: 600; }
 
-.field {
-  display: grid;
-  gap: var(--space-1);
-  font-size: 0.875rem;
-}
+.field { display: grid; gap: var(--space-1); font-size: 0.875rem; font-weight: 600; }
 
 .field input {
-  min-height: 44px;
+  min-height: 42px;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   font: inherit;
+  font-weight: 400;
 }
 
-.actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
-.btn {
-  min-height: 44px;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-}
-
-.btn.primary {
-  background: var(--color-primary);
-  color: var(--color-primary-contrast);
-  border-color: transparent;
-}
+.actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: 4px; }
 </style>

@@ -175,21 +175,46 @@ onMounted(() => {
 </script>
 
 <template>
-  <section>
+  <section class="orders-page">
     <header class="head">
-      <h1>Orders</h1>
-      <p class="sub">
-        <template v-if="tahap === 'pesan'">Buat pesanan baru.</template>
-        <template v-else-if="tahap === 'bayar'">Pembayaran.</template>
-        <template v-else>Selesai.</template>
-      </p>
+      <template v-if="tahap === 'pesan'">
+        <h1>Buat Pesanan Baru</h1>
+        <p class="sub">Pilih menu pelanggan, lalu isi detail pesanan.</p>
+      </template>
+      <template v-else-if="tahap === 'bayar'">
+        <div class="head-back">
+          <button type="button" class="btn btn-secondary btn-sm" @click="tahap = 'pesan'">← Kembali</button>
+          <div>
+            <h1>Pembayaran</h1>
+            <p class="sub">Pesanan siap dibayar.</p>
+          </div>
+        </div>
+      </template>
+      <template v-else>
+        <h1>Orders</h1>
+        <p class="sub">Pesanan selesai.</p>
+      </template>
     </header>
 
     <!-- 1. Buat pesanan -->
     <div v-if="tahap === 'pesan'" class="kasir">
       <div class="kiri">
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            v-model="q"
+            class="search"
+            type="search"
+            placeholder="Cari menu..."
+          />
+        </div>
+
         <div class="filter">
           <button
+            type="button"
             class="chip"
             :class="{ aktif: categoryId === null }"
             @click="pilihKategori(null)"
@@ -200,19 +225,13 @@ onMounted(() => {
           <button
             v-for="k in categories"
             :key="k.id"
+            type="button"
             class="chip"
             :class="{ aktif: categoryId === k.id }"
             @click="pilihKategori(k.id)"
           >
             {{ k.nama_kategori }}
           </button>
-
-          <input
-            v-model="q"
-            class="search"
-            type="search"
-            placeholder="Cari menu"
-          />
         </div>
 
         <p v-if="error" class="error">{{ error }}</p>
@@ -225,7 +244,7 @@ onMounted(() => {
           <button
             v-for="m in menus"
             :key="m.id"
-            class="menu"
+            class="card menu"
             type="button"
             @click="cart.tambah(m)"
           >
@@ -235,18 +254,27 @@ onMounted(() => {
               :src="m.gambar_url"
               :alt="m.nama_menu"
             />
+            <span v-else class="foto kosongfoto" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                <circle cx="8.5" cy="8.5" r="1.5" />
+                <polyline points="21 15 16 10 5 21" />
+              </svg>
+            </span>
 
-            <span v-else class="foto kosongfoto">☕</span>
-
-            <span class="nama">{{ m.nama_menu }}</span>
-            <span class="harga">{{ formatRupiah(m.harga_jual) }}</span>
-            <span class="tambah">+ Tambah</span>
+            <span class="menu-info">
+              <span class="nama">{{ m.nama_menu }}</span>
+              <span v-if="m.category?.nama_kategori" class="kategori-label">{{ m.category.nama_kategori }}</span>
+              <span class="harga">{{ formatRupiah(m.harga_jual) }}</span>
+            </span>
+            <span class="btn btn-primary btn-sm tambah">Tambah</span>
           </button>
         </div>
 
         <footer v-if="meta.last_page > 1" class="pager">
           <button
-            class="btn"
+            type="button"
+            class="btn btn-outline btn-sm"
             :disabled="meta.current_page <= 1"
             @click="ke(meta.current_page - 1)"
           >
@@ -256,7 +284,8 @@ onMounted(() => {
           <span>Halaman {{ meta.current_page }} dari {{ meta.last_page }}</span>
 
           <button
-            class="btn"
+            type="button"
+            class="btn btn-outline btn-sm"
             :disabled="meta.current_page >= meta.last_page"
             @click="ke(meta.current_page + 1)"
           >
@@ -265,13 +294,14 @@ onMounted(() => {
         </footer>
       </div>
 
-      <aside class="panel" aria-label="Daftar Pesanan">
+      <aside class="card panel" aria-label="Daftar Pesanan">
         <div class="panel-head">
           <h2>Daftar Pesanan</h2>
 
           <button
             v-if="cart.lines.length"
-            class="link danger"
+            type="button"
+            class="btn btn-secondary btn-sm"
             @click="cart.kosongkanItem()"
           >
             Hapus Semua
@@ -282,7 +312,7 @@ onMounted(() => {
           Belum ada menu. Ketuk kartu menu untuk menambah.
         </p>
 
-        <ul class="baris">
+        <ul v-if="cart.lines.length" class="baris">
           <li v-for="l in cart.lines" :key="l.key" class="line">
             <div class="info">
               <span class="nama">{{ l.menu.nama_menu }}</span>
@@ -292,7 +322,7 @@ onMounted(() => {
               </span>
 
               <button
-                class="link atur"
+                class="atur"
                 type="button"
                 @click="aturLine = l"
               >
@@ -310,7 +340,7 @@ onMounted(() => {
                 −
               </button>
 
-              <span>{{ l.jumlah }}</span>
+              <span class="qty-num">{{ l.jumlah }}</span>
 
               <button
                 class="bulat"
@@ -323,10 +353,10 @@ onMounted(() => {
             </div>
 
             <div class="sub-item">
-              <span>{{ formatRupiah(l.jumlah * l.menu.harga_jual) }}</span>
+              <strong>{{ formatRupiah(l.jumlah * l.menu.harga_jual) }}</strong>
 
               <button
-                class="link danger"
+                class="hapus-item"
                 type="button"
                 aria-label="Hapus item"
                 @click="cart.hapus(l.key)"
@@ -337,16 +367,62 @@ onMounted(() => {
           </li>
         </ul>
 
+        <label class="field">
+          <span>Catatan Pesanan</span>
+          <input
+            v-model="cart.catatan"
+            class="input-control"
+            type="text"
+            maxlength="500"
+            placeholder="Tambahkan permintaan khusus..."
+          />
+        </label>
+
+        <div class="pilih">
+          <span>Tipe Pesanan</span>
+
+          <div class="seg">
+            <button
+              type="button"
+              :class="{ aktif: cart.tipe === 'dine_in' }"
+              @click="cart.tipe = 'dine_in'"
+            >
+              Dine in
+            </button>
+
+            <button
+              type="button"
+              :class="{ aktif: cart.tipe === 'take_away' }"
+              @click="cart.tipe = 'take_away'"
+            >
+              Take away
+            </button>
+          </div>
+        </div>
+
         <div class="dua">
           <label class="field">
-            <span>Catatan Pesanan</span>
-            <input v-model="cart.catatan" type="text" maxlength="500" />
+            <span>Diskon (Rp)</span>
+
+            <input
+              :value="diskonTeks"
+              class="input-control"
+              inputmode="numeric"
+              placeholder="0"
+              aria-label="Diskon (Rp)"
+              @input="onDiskon"
+            />
+
+            <small v-if="!cart.diskonValid" class="error">
+              Diskon melebihi subtotal.
+            </small>
           </label>
 
           <label class="field">
-            <span>Pelanggan</span>
+            <span>Pelanggan (opsional)</span>
             <input
               v-model="cart.namaPelanggan"
+              class="input-control"
               type="text"
               maxlength="100"
               placeholder="Nama (opsional)"
@@ -354,68 +430,6 @@ onMounted(() => {
             />
           </label>
         </div>
-
-        <div class="dua">
-          <div class="pilih">
-            <span>Tipe</span>
-
-            <div class="seg">
-              <button
-                type="button"
-                :class="{ aktif: cart.tipe === 'dine_in' }"
-                @click="cart.tipe = 'dine_in'"
-              >
-                Dine in
-              </button>
-
-              <button
-                type="button"
-                :class="{ aktif: cart.tipe === 'take_away' }"
-                @click="cart.tipe = 'take_away'"
-              >
-                Take away
-              </button>
-            </div>
-          </div>
-
-          <div class="pilih">
-            <span>Metode</span>
-
-            <div class="seg">
-              <button
-                type="button"
-                :class="{ aktif: cart.metode === 'cash' }"
-                @click="cart.metode = 'cash'"
-              >
-                Tunai
-              </button>
-
-              <button
-                type="button"
-                :class="{ aktif: cart.metode === 'qris' }"
-                @click="cart.metode = 'qris'"
-              >
-                QRIS
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <label class="field">
-          <span>Diskon (Rp)</span>
-
-          <input
-            :value="diskonTeks"
-            inputmode="numeric"
-            placeholder="0"
-            aria-label="Diskon (Rp)"
-            @input="onDiskon"
-          />
-
-          <small v-if="!cart.diskonValid" class="error">
-            Diskon melebihi subtotal.
-          </small>
-        </label>
 
         <!-- Footer menempel di dasar panel -->
         <div class="bawah">
@@ -436,8 +450,30 @@ onMounted(() => {
             </div>
           </dl>
 
+          <div class="pilih">
+            <span>Metode Pembayaran</span>
+
+            <div class="seg">
+              <button
+                type="button"
+                :class="{ aktif: cart.metode === 'cash' }"
+                @click="cart.metode = 'cash'"
+              >
+                Tunai
+              </button>
+
+              <button
+                type="button"
+                :class="{ aktif: cart.metode === 'qris' }"
+                @click="cart.metode = 'qris'"
+              >
+                QRIS
+              </button>
+            </div>
+          </div>
+
           <button
-            class="btn primary lebar"
+            class="btn btn-primary lebar"
             type="button"
             :disabled="!bisaLanjut"
             @click="keBayar"
@@ -475,141 +511,125 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.head {
-  margin-bottom: var(--space-3);
-}
-
-h1 {
-  margin: 0;
-  font-size: 1.5rem;
-}
-
-h2 {
-  margin: 0;
-  font-size: 1.125rem;
-}
-
-.sub {
-  margin: var(--space-1) 0 0;
-  color: var(--color-muted);
-}
+.orders-page { display: grid; gap: 18px; }
+.head h1 { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+.head-back { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+h2 { margin: 0; font-size: 1.0625rem; font-weight: 700; }
+.sub { margin: 4px 0 0; color: var(--color-muted); font-size: 0.875rem; }
 
 .kasir {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) 400px;
+  gap: 20px;
   align-items: start;
 }
 
-.kiri {
-  display: grid;
-  gap: var(--space-3);
-  min-width: 0;
+.kiri { display: grid; gap: 14px; min-width: 0; }
+
+.search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search-icon {
+  position: absolute;
+  left: 14px;
+  width: 17px;
+  height: 17px;
+  color: var(--color-muted);
+  pointer-events: none;
+}
+.search {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px 10px 40px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font: inherit;
+  font-size: 0.875rem;
+}
+.search:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(11, 53, 22, 0.08);
 }
 
 .filter {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 8px;
   align-items: center;
 }
-
 .chip {
-  min-height: 44px;
-  padding: var(--space-1) var(--space-3);
-  border-radius: 999px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-}
-
-.chip.aktif {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  border: 0;
   background: var(--color-accent);
-  border-color: var(--color-success);
   color: var(--color-primary);
+  font-size: 0.8125rem;
   font-weight: 600;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
-
-.search {
-  min-height: 44px;
-  margin-left: auto;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  max-width: 240px;
-  font: inherit;
+.chip.aktif {
+  background: var(--color-primary);
+  color: var(--color-primary-contrast);
 }
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 14px;
 }
 
 .menu {
-  display: grid;
-  gap: var(--space-1);
-  justify-items: start;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   text-align: left;
-  padding: var(--space-2);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
-  min-height: 44px;
+  padding: 12px;
+  transition: transform 0.1s ease, box-shadow 0.15s ease;
 }
-
-.menu:active {
-  background: var(--color-accent);
-}
+.menu:hover { box-shadow: 0 4px 14px rgba(11, 53, 22, 0.08); }
+.menu:active { transform: scale(0.99); }
 
 .foto {
   width: 100%;
   aspect-ratio: 4 / 3;
   object-fit: cover;
   border-radius: var(--radius-sm);
-  background: var(--color-bg);
+  background: var(--color-surface-muted);
   display: grid;
   place-items: center;
-  font-size: 2rem;
+  color: #9ca3af;
 }
+.kosongfoto svg { width: 28px; height: 28px; }
 
-.nama {
-  font-weight: 600;
-}
-
-.harga {
-  color: var(--color-muted);
-  font-size: 0.875rem;
-}
-
-.tambah {
-  margin-top: var(--space-1);
-  color: var(--color-primary);
-  font-weight: 600;
-  font-size: 0.875rem;
-}
+.menu-info { display: grid; gap: 2px; flex: 1; }
+.nama { font-weight: 600; font-size: 0.9rem; color: var(--color-text); }
+.kategori-label { font-size: 0.75rem; color: var(--color-muted); }
+.harga { color: var(--color-text); font-weight: 700; font-size: 0.9rem; margin-top: 2px; }
+.tambah { width: 100%; }
 
 .panel {
-  background: var(--color-surface);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
-  padding: var(--space-3);
+  padding: 20px;
   display: grid;
-  gap: var(--space-2);
+  gap: 14px;
   position: sticky;
-  top: var(--space-2);
-  max-height: calc(100vh - 128px);
+  top: 16px;
+  max-height: calc(100vh - 80px);
   overflow-y: auto;
 }
 
 .bawah {
   position: sticky;
-  bottom: calc(-1 * var(--space-3));
+  bottom: -20px;
   background: var(--color-surface);
   display: grid;
-  gap: var(--space-3);
-  padding: var(--space-3) 0 var(--space-3);
-  margin-bottom: calc(-1 * var(--space-3));
+  gap: 12px;
+  padding: 12px 0 20px;
+  margin-bottom: -20px;
 }
 
 .panel-head {
@@ -623,217 +643,136 @@ h2 {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--space-2);
-  max-height: 170px;
+  gap: 10px;
+  max-height: 190px;
   overflow-y: auto;
 }
 
 .line {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: var(--space-2);
+  gap: 10px;
   align-items: center;
-  padding-bottom: var(--space-2);
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--color-border);
 }
 
-.info {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
+.info { display: grid; gap: 3px; min-width: 0; }
+.pref { font-size: 0.75rem; color: var(--color-muted); }
 
-.pref {
+.atur {
+  width: fit-content;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid #bbf7d0;
+  background: var(--color-accent-soft);
+  color: var(--color-primary);
   font-size: 0.75rem;
-  color: var(--color-muted);
+  font-weight: 600;
 }
 
-.qty {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
+.qty { display: flex; align-items: center; gap: 6px; }
+.qty-num { min-width: 18px; text-align: center; font-weight: 600; font-size: 0.875rem; }
 .bulat {
-  width: 44px;
-  height: 44px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  font-size: 1.125rem;
-}
-
-.sub-item {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  font-size: 1rem;
   display: grid;
-  justify-items: end;
-  font-size: 0.875rem;
+  place-items: center;
+  line-height: 1;
+}
+.bulat:hover { background: var(--color-accent); border-color: var(--color-primary); }
+
+.sub-item { display: grid; justify-items: end; gap: 2px; font-size: 0.875rem; }
+.hapus-item {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--color-danger);
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .field {
   display: grid;
-  gap: var(--space-1);
-  font-size: 0.875rem;
+  gap: 5px;
+  font-size: 0.8125rem;
+  font-weight: 600;
   min-width: 0;
-}
-
-.field input {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font: inherit;
 }
 
 .dua {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-2);
+  gap: 10px;
 }
 
-.pilih {
-  display: grid;
-  gap: var(--space-1);
-  font-size: 0.875rem;
-}
+.pilih { display: grid; gap: 6px; font-size: 0.8125rem; font-weight: 600; }
 
 .seg {
-  display: flex;
-  width: 100%;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
-
 .seg button {
-  flex: 1;
-  min-height: 44px;
-  padding: var(--space-1) var(--space-2);
-  border: 0;
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid #bbf7d0;
   background: var(--color-surface);
-}
-
-.seg button.aktif {
-  background: var(--color-accent);
   color: var(--color-primary);
+  font-size: 0.8125rem;
   font-weight: 600;
+}
+.seg button.aktif {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-contrast);
 }
 
 .total {
   margin: 0;
   display: grid;
-  gap: var(--space-2);
-  border-top: 1px solid var(--color-border);
-  padding-top: var(--space-3);
+  gap: 6px;
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  font-size: 0.875rem;
 }
-
-.total div {
-  display: flex;
-  justify-content: space-between;
-}
-
-.total dt,
-.total dd {
-  margin: 0;
-}
-
+.total div { display: flex; justify-content: space-between; }
+.total dt { color: var(--color-muted); margin: 0; }
+.total dd { margin: 0; font-weight: 500; }
 .total .besar {
-  font-size: 1.25rem;
+  font-size: 1rem;
   font-weight: 700;
-  color: var(--color-primary);
+  color: var(--color-text);
+  padding-top: 6px;
+  border-top: 1px solid var(--color-border);
 }
+.total .besar dt { color: var(--color-text); }
+.total .besar dd { font-weight: 700; color: var(--color-primary); }
 
-.link {
-  min-height: 44px;
-  background: none;
-  border: 0;
-  color: var(--color-primary);
-  font-weight: 600;
-  padding: 0 var(--space-2);
-  text-align: left;
-}
-
-.link.atur {
-  position: relative;
-  isolation: isolate;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: fit-content;
-  min-height: 44px;
-  padding: 0 var(--space-3);
-  background: transparent;
-  color: var(--color-primary-contrast);
-  border: 0;
-  border-radius: var(--radius-sm);
-  font-weight: 600;
-  text-align: center;
-}
-
-.link.atur::before {
-  content: '';
-  position: absolute;
-  inset: 5px 0;
-  z-index: -1;
-  background: var(--color-primary);
-  border-radius: var(--radius-sm);
-}
-
-
-.link.danger {
-  color: var(--color-danger);
-}
-
-.btn {
-  min-height: 48px;
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-}
-
-.btn.primary {
-  background: var(--color-primary);
-  color: var(--color-primary-contrast);
-  border-color: transparent;
-  font-weight: 600;
-}
-
-.btn.lebar {
-  width: 100%;
-}
-
-.btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
+.lebar { width: 100%; min-height: 44px; }
 
 .pager {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: 8px;
   color: var(--color-muted);
+  font-size: 0.875rem;
 }
 
-.kosong {
-  margin: 0;
-  color: var(--color-muted);
-}
+.kosong { margin: 0; color: var(--color-muted); font-size: 0.875rem; }
+.error { color: var(--color-danger); margin: 0; font-size: 0.8125rem; }
 
-.error {
-  color: var(--color-danger);
-  margin: 0;
-}
-
-@media (max-width: 1180px) {
-  .kasir {
-    grid-template-columns: minmax(0, 1fr) 340px;
-  }
-
-  .grid {
-    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  }
+@media (max-width: 1100px) {
+  .kasir { grid-template-columns: 1fr; }
+  .panel { position: static; max-height: none; }
+  .bawah { position: static; margin-bottom: 0; padding-bottom: 0; }
 }
 </style>
