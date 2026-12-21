@@ -1,20 +1,28 @@
 /* NFR-06: CSS memakai variabel supaya tampilan konsisten.
-   Warna diambil dari desain Figma (Login & Dashboard). */
+   Warna & token diambil dari desain Figma Page 2 (Design System). */
 :root {
-  --color-primary: #0b3516;          /* hijau tua: tombol utama, panel login */
+  --color-primary: #0b3516;          /* hijau tua: tombol utama, panel kiri login */
+  --color-primary-hover: #124b22;
   --color-primary-contrast: #ffffff;
-  --color-accent: #ccffc1;           /* hijau mint: menu aktif, kartu sorotan */
-  --color-bg: #f9fff8;               /* latar halaman */
-  --color-surface: #ffffff;          /* kartu, tabel */
-  --color-text: #1a1a1a;
+  --color-accent: #ccffc1;           /* hijau mint: menu aktif, kartu sorotan, badge */
+  --color-accent-soft: #e9ffe4;
+  --color-bg: #f6faf6;               /* latar halaman off-white mint */
+  --color-surface: #ffffff;          /* kartu, sidebar, tabel */
+  --color-surface-muted: #f3f4f6;    /* header tabel, search bar, input disabled */
+  --color-text: #111827;
   --color-muted: #6b7280;
   --color-border: #e5e7eb;
-  --color-danger: #ff3b30;           /* tombol hapus, status nonaktif */
-  --color-warning: #ff9500;          /* status diproses / stok menipis */
-  --color-success: #486e40;          /* status aktif / selesai */
-  --radius: 12px;
+  --color-danger: #ff3b30;           /* tombol hapus, error, stok menipis */
+  --color-danger-bg: #fee2e2;
+  --color-warning: #d97706;          /* status diproses / menipis */
+  --color-warning-bg: #fef3c7;
+  --color-success: #166534;          /* status aktif / selesai / aman */
+  --color-success-bg: #ccffc1;
+  --radius: 14px;
   --radius-sm: 8px;
-  --shadow-card: 0 1px 3px rgba(11, 53, 22, 0.08);
+  --radius-pill: 999px;
+  --shadow-card: 0 2px 10px rgba(11, 53, 22, 0.05);
+  --shadow-elevated: 0 8px 30px rgba(11, 53, 22, 0.08);
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 16px;
