@@ -1,0 +1,15 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# env rahasia (hanya *.env.example yang masuk repo)
+.env
+.env.*
+!.env.example
+
+# sementara
+.bootstrap-tmp/
+*.log

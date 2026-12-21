@@ -1,0 +1,1040 @@
+openapi: 3.0.3
+info:
+  title: API Kasir Al-Fath Coffee
+  version: 0.1.0
+  description: |
+    Kontrak API frontend–backend. Ubah berkas ini **sebelum** mengubah kode (lihat CONTRIBUTING.md).
+    Uang dalam rupiah, disimpan `decimal(15,2)` sesuai ERD dan dikirim sebagai angka (`number`).
+    Waktu memakai ISO 8601 (Asia/Jakarta).
+    Tidak ada status transaksi: setiap order yang tersimpan berarti berhasil.
+servers:
+  - url: http://localhost:8000/api
+    description: Docker lokal
+security:
+  - bearerAuth: []
+tags:
+  - { name: Auth, description: "Domain A" }
+  - { name: Akun, description: "Domain A — khusus Owner" }
+  - { name: Pengaturan, description: "Domain A — nota" }
+  - { name: Menu, description: "Domain B" }
+  - { name: Order, description: "Domain C" }
+  - { name: Stok, description: "Domain D" }
+  - { name: Laporan, description: "Domain D — khusus Owner" }
+
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login (FR-01)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string, format: password }
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, user]
+                properties:
+                  token: { type: string }
+                  user: { $ref: '#/components/schemas/User' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Logout (cabut token)
+      responses:
+        '204': { description: Berhasil }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Pengguna yang sedang login
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /users:
+    get:
+      tags: [Akun]
+      summary: Daftar akun (FR-10)
+      description: Berhalaman 15 baris per halaman. Pencarian `q` mencocokkan nama atau username.
+      parameters:
+      - { $ref: '#/components/parameters/Page' }
+      - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: "Cari nama atau username" }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/User' } }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Akun]
+      summary: Buat akun
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserInput' }
+      responses:
+        '201':
+          description: Dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /users/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Akun]
+      summary: Detail akun
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Akun]
+      summary: Ubah akun (password opsional)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Akun]
+      summary: Hapus akun (hard delete) — khusus Owner
+      description: |
+        Baris `users` dihapus permanen, tetapi riwayat tetap ada: `orders` dan `stock_records` menyimpan
+        snapshot nama (`nama_kasir` / `nama_user`) dan kolom FK-nya menjadi NULL. Ditolak (422) bila
+        akun sendiri atau Owner terakhir. Untuk menonaktifkan sementara, ubah `status_aktif` lewat PUT.
+      responses:
+        '204': { description: Dihapus }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /store-settings:
+    get:
+      tags: [Pengaturan]
+      summary: Pengaturan toko/nota (FR-07)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/StoreSetting' }
+    put:
+      tags: [Pengaturan]
+      summary: Ubah pengaturan nota — khusus Owner
+      description: |
+        Di sini Owner mengunggah gambar QRIS toko (`qris_gambar`). Halaman pembayaran kasir menampilkan
+        gambar ini saat metode QRIS dipilih.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                nama_toko: { type: string }
+                alamat: { type: string }
+                kontak: { type: string, description: "Nomor telepon/WA toko" }
+                nama_wifi: { type: string }
+                sandi_wifi: { type: string }
+                teks_ucapan: { type: string }
+                informasi_tambahan: { type: string, description: "Mis. Instagram: @alfathcoffee" }
+                logo: { type: string, format: binary, description: "JPG/PNG, maks 2 MB" }
+                qris_gambar: { type: string, format: binary, description: "JPG/PNG, maks 2 MB" }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/StoreSetting' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /menu-categories:
+    get:
+      tags: [Menu]
+      summary: Daftar kategori menu (Owner & Kasir)
+      description: |
+        Dipakai dropdown 'Kategori' pada form menu, filter kategori di halaman kasir, dan tabel
+        'Kelola Kategori'. Setiap kategori memuat `jumlah_menu` (hasil `hitungJumlahMenu()`).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/MenuCategory' } }
+    post:
+      tags: [Menu]
+      summary: Tambah kategori — khusus Owner (FR-14)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MenuCategoryInput' }
+      responses:
+        '201':
+          description: Dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/MenuCategory' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /menu-categories/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      tags: [Menu]
+      summary: Ubah nama kategori — khusus Owner (FR-14)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MenuCategoryInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/MenuCategory' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Menu]
+      summary: Hapus kategori — khusus Owner (FR-14)
+      description: |
+        Hanya bila kategori tidak dipakai menu mana pun (`jumlah_menu` = 0; menu yang di-soft-delete
+        tetap dihitung karena barisnya masih ada). Bila masih dipakai: `422` dengan pesan
+        'Kategori masih dipakai N menu.' (keputusan T24). Di database: FK `menus.category_id` = RESTRICT.
+      responses:
+        '204': { description: Dihapus }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /menus:
+    get:
+      tags: [Menu]
+      summary: Daftar menu (Owner & Kasir)
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { name: category_id, in: query, schema: { type: integer } }
+        - { name: aktif, in: query, schema: { type: boolean }, description: "Hanya menu aktif (dipakai halaman kasir)" }
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Menu' } }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+    post:
+      tags: [Menu]
+      summary: Tambah menu — khusus Owner (FR-11)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/MenuInput' }
+      responses:
+        '201':
+          description: Dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Menu' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /menus/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Menu]
+      summary: Detail menu
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Menu' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Menu]
+      summary: Ubah menu — khusus Owner
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/MenuInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Menu' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Menu]
+      summary: Hapus menu — khusus Owner (soft delete)
+      description: |
+        Menu tidak dihapus dari database: baris tetap ada (`deleted_at` terisi) sehingga order lama,
+        harga, dan laporan tetap utuh. Menu terhapus tidak muncul di `GET /menus` maupun pilihan order baru.
+      responses:
+        '204': { description: Dihapus (soft delete) }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /menus/{id}/status:
+    patch:
+      tags: [Menu]
+      summary: Aktifkan/nonaktifkan menu — khusus Owner
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status_aktif]
+              properties:
+                status_aktif: { type: boolean }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Menu' }
+
+  /orders:
+    get:
+      tags: [Order]
+      summary: Daftar order
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { name: tanggal, in: query, schema: { type: string, format: date } }
+        - { name: kasir_id, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Order' } }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+    post:
+      tags: [Order]
+      summary: Simpan order + pembayaran (FR-02…FR-06)
+      description: |
+        Atomik dalam satu transaksi DB. `kasir_id` diambil dari token, `nomor_order` dibuat server,
+        harga jual & HPP per item di-snapshot dari menu saat ini. Total dihitung server.
+        Tidak ada status transaksi: order yang berhasil disimpan = transaksi berhasil.
+        Tidak ada endpoint ubah/batal/hapus order. Pembayaran QRIS tidak diverifikasi sistem:
+        kasir mengonfirmasi sendiri setelah pelanggan memindai gambar QRIS toko (`/store-settings`).
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string }
+          description: Cegah order ganda saat tombol ditekan dua kali / koneksi putus.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderInput' }
+      responses:
+        '201':
+          description: Dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Order' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /orders/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Order]
+      summary: Detail order beserta item
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Order' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /orders/{id}/nota:
+    get:
+      tags: [Order]
+      summary: Data nota untuk dicetak (FR-08) — order + pengaturan toko
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      order: { $ref: '#/components/schemas/Order' }
+                      toko: { $ref: '#/components/schemas/StoreSetting' }
+  /ingredients:
+    get:
+      tags: [Stok]
+      summary: Daftar bahan beserta stok terakhir (FR-12)
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { name: q, in: query, schema: { type: string }, description: "Cari pada nama bahan (mengandung teks)" }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 15 }, description: "Halaman Input Stok meminta 100" }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Ingredient' } }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+    post:
+      tags: [Stok]
+      summary: Tambah bahan
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/IngredientInput' }
+      responses:
+        '201':
+          description: Dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Ingredient' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /ingredients/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Stok]
+      summary: Detail satu bahan (dipakai form Ubah Bahan dan Riwayat)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Ingredient' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Stok]
+      summary: Ubah bahan
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/IngredientInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Ingredient' }
+    delete:
+      tags: [Stok]
+      summary: Hapus bahan (soft delete)
+      description: |
+        Baris tidak dihapus dari database (`deleted_at` terisi) sehingga riwayat `stock_records` tetap utuh.
+        Bahan terhapus tidak muncul di daftar, peringatan stok menipis, maupun input stok baru.
+      responses:
+        '204': { description: Dihapus (soft delete) }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /stock-records:
+    get:
+      tags: [Stok]
+      summary: Riwayat input stok
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { name: ingredient_id, in: query, schema: { type: integer } }
+        - { name: tanggal, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/StockRecord' } }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+    post:
+      tags: [Stok]
+      summary: Catat stok opening/closing; user dari token
+      description: |
+        Stok diisi manual: opening saat toko buka, closing saat toko hendak tutup.
+        Stok TIDAK berkurang otomatis ketika ada order. Stok terakhir sebuah bahan = catatan terbaru.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ingredient_id, jenis, jumlah]
+              properties:
+                ingredient_id: { type: integer }
+                jenis: { type: string, enum: [opening, closing] }
+                jumlah: { type: number, minimum: 0 }
+      responses:
+        '201':
+          description: Dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/StockRecord' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /stock/alerts:
+    get:
+      tags: [Stok]
+      summary: Bahan menipis, stok_terakhir <= stok_minimum (peringatan FR-12)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Ingredient' } }
+
+  /stock/summary:
+    get:
+      tags: [Stok]
+      summary: Ringkasan kartu Kelola Stok (Total Bahan, Stok Aman, Stok Menipis)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      total_bahan: { type: integer }
+                      stok_aman: { type: integer }
+                      stok_menipis: { type: integer }
+  /stock-records/batch:
+    post:
+      tags: [Stok]
+      summary: Input stok semua bahan sekaligus (layar 'Input Stok')
+      description: |
+        Satu jenis (opening/closing) untuk banyak bahan. Baris yang dikosongkan di layar tidak dikirim.
+        Waktu input otomatis (server), petugas dari token. Atomik dalam satu transaksi.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jenis, items]
+              properties:
+                jenis: { type: string, enum: [opening, closing] }
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [ingredient_id, jumlah]
+                    properties:
+                      ingredient_id: { type: integer }
+                      jumlah: { type: number, minimum: 0 }
+      responses:
+        '201':
+          description: Dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/StockRecord' } }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /reports/daily:
+    get:
+      tags: [Laporan]
+      summary: Laporan harian — khusus Owner (FR-09)
+      description: |
+        Kartu: total penjualan (subtotal), HPP, laba kotor, diskon, laba bersih; grafik per jam;
+        per kategori. Daftar 'Detail Transaksi' memakai `GET /orders?tanggal=` (field `laba` untuk Owner).
+        Tombol 'Ekspor PDF' tidak memakai endpoint: dibuat di frontend lewat cetak browser (keputusan T22).
+      parameters:
+        - { name: tanggal, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Report' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /reports/weekly:
+    get:
+      tags: [Laporan]
+      summary: Rekap mingguan (Senin–Minggu) + data grafik — khusus Owner
+      parameters:
+        - { name: tanggal, in: query, required: true, schema: { type: string, format: date }, description: "Tanggal mana pun di dalam minggu yang dimaksud" }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ReportSeries' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /reports/monthly:
+    get:
+      tags: [Laporan]
+      summary: Rekap bulanan + data grafik — khusus Owner
+      parameters:
+        - { name: bulan, in: query, required: true, schema: { type: string, example: "2026-11", pattern: '^\d{4}-\d{2}$' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ReportSeries' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /dashboard/summary:
+    get:
+      tags: [Laporan]
+      summary: Ringkasan dashboard hari ini (FR-13) — Owner dan Kasir
+      description: |
+        Dilihat Owner **dan** Kasir (FR-13), termasuk laba kotor dan laba bersih hari ini.
+        `total_penjualan` = jumlah `subtotal` (sebelum diskon). `laba_kotor` = total_penjualan − HPP;
+        `laba_bersih` = total_penjualan − diskon − HPP (keputusan T9).
+      parameters:
+        - { name: tanggal, in: query, schema: { type: string, format: date }, description: "Bawaan: hari ini (Asia/Jakarta)" }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/DashboardSummary' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Token Laravel Sanctum dari /auth/login
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+
+  responses:
+    Unauthenticated:
+      description: Belum login / token tidak valid
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Peran tidak berhak (mis. Kasir mengakses halaman Owner)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Data tidak ditemukan
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ValidationError:
+      description: Validasi gagal
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message: { type: string }
+              errors:
+                type: object
+                additionalProperties:
+                  type: array
+                  items: { type: string }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+    PageMeta:
+      type: object
+      properties:
+        current_page: { type: integer }
+        last_page: { type: integer }
+        per_page: { type: integer }
+        total: { type: integer }
+
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        nama: { type: string }
+        username: { type: string }
+        role: { type: string, enum: [owner, karyawan] }
+        status_aktif: { type: string, enum: [aktif, nonaktif] }
+    UserInput:
+      type: object
+      required: [nama, username, role]
+      properties:
+        nama: { type: string }
+        username: { type: string }
+        password: { type: string, format: password, minLength: 8, description: "Wajib saat membuat; opsional saat mengubah" }
+        role: { type: string, enum: [owner, karyawan] }
+        status_aktif: { type: string, enum: [aktif, nonaktif] }
+
+    StoreSetting:
+      type: object
+      properties:
+        nama_toko: { type: string }
+        alamat: { type: string }
+        kontak: { type: string }
+        nama_wifi: { type: string }
+        sandi_wifi: { type: string }
+        teks_ucapan: { type: string }
+        informasi_tambahan: { type: string }
+        lebar_nota_mm: { type: integer, example: 58, description: "Tetap 58 mm (desain); tidak dapat diubah" }
+        logo_url: { type: string, nullable: true }
+        qris_gambar_url: { type: string, nullable: true }
+
+    MenuCategory:
+      type: object
+      properties:
+        id: { type: integer }
+        nama_kategori: { type: string, description: "Unik; dibuat Owner (awal dari seeder: Coffee, Non-Coffee)" }
+        jumlah_menu: { type: integer, description: "Jumlah menu yang memakai kategori ini (hitungJumlahMenu)" }
+    MenuCategoryInput:
+      type: object
+      required: [nama_kategori]
+      properties:
+        nama_kategori: { type: string, maxLength: 100, description: "Unik (tanpa membedakan huruf besar/kecil)" }
+    Menu:
+      type: object
+      properties:
+        id: { type: integer }
+        category:
+          type: object
+          properties:
+            id: { type: integer }
+            nama_kategori: { type: string }
+        nama_menu: { type: string }
+        gambar_url: { type: string, nullable: true }
+        harga_beli_hpp: { type: number, description: "Rupiah; hanya terlihat Owner" , nullable: true }
+        harga_jual: { type: number }
+        margin: { type: number, nullable: true, description: "harga_jual − harga_beli_hpp; hanya Owner" }
+        status_aktif: { type: boolean }
+    MenuInput:
+      type: object
+      required: [category_id, nama_menu, harga_beli_hpp, harga_jual]
+      properties:
+        category_id: { type: integer, description: "Wajib; harus salah satu id dari GET /menu-categories" }
+        nama_menu: { type: string }
+        harga_beli_hpp: { type: number, minimum: 0 }
+        harga_jual: { type: number, minimum: 0 }
+        status_aktif: { type: boolean }
+        gambar: { type: string, format: binary, description: "JPG/PNG, maks 2 MB" }
+
+    OrderItemInput:
+      type: object
+      required: [menu_id, jumlah]
+      properties:
+        menu_id: { type: integer }
+        jumlah: { type: integer, minimum: 1 }
+        tingkat_gula: { type: string, enum: [no, less, normal], default: normal }
+        tingkat_es: { type: string, enum: [no, less, normal], default: normal }
+        jumlah_shot: { type: integer, minimum: 0, nullable: true }
+        catatan_tambahan: { type: string, nullable: true }
+    OrderInput:
+      type: object
+      required: [tipe_order, items, metode_pembayaran]
+      properties:
+        nama_pelanggan: { type: string, nullable: true, description: "Opsional (desain: 'Pelanggan (opsional)')" }
+        catatan: { type: string, nullable: true, description: "Catatan pesanan keseluruhan (desain: 'Catatan Pesanan')" }
+        tipe_order: { type: string, enum: [dine_in, take_away] }
+        items: { type: array, minItems: 1, items: { $ref: '#/components/schemas/OrderItemInput' } }
+        diskon: { type: number, minimum: 0, default: 0, description: "Diinput manual oleh kasir dalam rupiah (bukan persen); per pesanan; batas maksimal = subtotal semua item yang dimasukkan (422 bila lebih)" }
+        metode_pembayaran: { type: string, enum: [cash, qris] }
+        jumlah_dibayar: { type: number, minimum: 0, description: "Wajib untuk cash; qris = total_bayar" }
+    OrderItem:
+      type: object
+      properties:
+        id: { type: integer }
+        menu_id: { type: integer }
+        nama_menu: { type: string }
+        jumlah: { type: integer }
+        harga_jual_satuan: { type: number }
+        hpp_satuan: { type: number, nullable: true, description: "Hanya terlihat Owner" }
+        subtotal_item: { type: number }
+        tingkat_gula: { type: string, nullable: true }
+        tingkat_es: { type: string, nullable: true }
+        jumlah_shot: { type: integer, nullable: true }
+        catatan_tambahan: { type: string, nullable: true }
+    Order:
+      type: object
+      properties:
+        id: { type: integer }
+        nomor_order: { type: string, example: "A127", description: "Huruf A + nomor urut berjalan (min. 3 digit), dibuat server saat order tersimpan; ditampilkan sebagai #A127" }
+        kasir: { type: object, description: "id NULL bila akun kasir sudah dihapus; nama dari snapshot", properties: { id: { type: integer, nullable: true }, nama: { type: string } } }
+        nama_pelanggan: { type: string, nullable: true }
+        catatan: { type: string, nullable: true }
+        tipe_order: { type: string, enum: [dine_in, take_away] }
+        items: { type: array, items: { $ref: '#/components/schemas/OrderItem' } }
+        subtotal: { type: number }
+        diskon: { type: number }
+        total_bayar: { type: number }
+        metode_pembayaran: { type: string, enum: [cash, qris] }
+        jumlah_dibayar: { type: number }
+        kembalian: { type: number }
+        total_hpp: { type: number, nullable: true, description: "Hanya Owner" }
+        laba: { type: number, nullable: true, description: "Laba bersih order = subtotal − diskon − total_hpp; hanya Owner (kolom 'Laba' di Laporan)" }
+        created_at: { type: string, format: date-time }
+
+    Ingredient:
+      type: object
+      properties:
+        id: { type: integer }
+        nama_bahan: { type: string }
+        satuan: { type: string, enum: [gr, kg, ml, liter, pcs] }
+        stok_minimum: { type: number }
+        stok_terakhir: { type: number, nullable: true, description: "Jumlah pada catatan stok terbaru (opening/closing)" }
+        update_terakhir: { type: string, format: date-time, nullable: true }
+        menipis: { type: boolean, description: "true bila stok_terakhir <= stok_minimum (sama dengan atau di bawah)" }
+        gambar_url: { type: string, nullable: true }
+    IngredientInput:
+      type: object
+      required: [nama_bahan, satuan, stok_minimum]
+      properties:
+        nama_bahan: { type: string }
+        satuan: { type: string, enum: [gr, kg, ml, liter, pcs] }
+        stok_minimum: { type: number, minimum: 0 }
+        stok_awal: { type: number, minimum: 0, description: "Opsional; hanya saat membuat. Dicatat sebagai entri opening pertama" }
+        gambar: { type: string, format: binary, description: "JPG/PNG, maks 2 MB" }
+    StockRecord:
+      type: object
+      properties:
+        id: { type: integer }
+        ingredient_id: { type: integer }
+        user: { type: object, description: "id NULL bila akun sudah dihapus; nama dari snapshot", properties: { id: { type: integer, nullable: true }, nama: { type: string } } }
+        waktu_input: { type: string, format: date-time }
+        jenis: { type: string, enum: [opening, closing] }
+        jumlah: { type: number }
+
+    Report:
+      type: object
+      description: |
+        Rumus (keputusan tim): `laba_kotor = penjualan_kotor − total_hpp`;
+        `laba_bersih = penjualan_kotor − diskon − total_hpp`. Tidak ada biaya operasional
+        (listrik, air, sewa, gaji). `penjualan_kotor` = jumlah `orders.subtotal`;
+        `total_hpp` = jumlah `hpp_satuan × jumlah` dari `order_items`.
+      properties:
+        periode: { type: string }
+        jumlah_order: { type: integer }
+        penjualan_kotor: { type: number, description: "Subtotal penjualan sebelum diskon" }
+        diskon: { type: number }
+        total_hpp: { type: number }
+        laba_kotor: { type: number }
+        laba_bersih: { type: number }
+        per_metode: { type: object, properties: { cash: { type: number }, qris: { type: number } } }
+        per_jam:
+          type: array
+          description: "Hanya laporan harian: grafik 'Penjualan per Jam' (08–20)"
+          items: { type: object, properties: { jam: { type: string }, penjualan: { type: number } } }
+        per_menu:
+          type: array
+          description: "Penjualan per menu (FR-09): satu baris per menu terjual pada periode, urut jumlah_terjual menurun. Nama diambil dari snapshot order_items"
+          items:
+            type: object
+            properties:
+              nama_menu: { type: string }
+              jumlah_terjual: { type: integer }
+              penjualan: { type: number, description: "Jumlah subtotal_item" }
+        per_kategori:
+          type: array
+          description: "Donut 'Penjualan per Kategori' (semua kategori yang ada) dengan persen"
+          items:
+            type: object
+            properties:
+              kategori: { type: string }
+              penjualan: { type: number }
+              persen: { type: number }
+    DashboardSummary:
+      type: object
+      properties:
+        tanggal: { type: string, format: date }
+        total_pesanan: { type: integer }
+        total_penjualan: { type: number, description: "Jumlah subtotal order (SEBELUM diskon). Label UI: 'Sebelum diskon' (keputusan T21)" }
+        total_diskon: { type: number }
+        laba_kotor: { type: number }
+        laba_bersih: { type: number }
+        stok_menipis: { type: integer, description: "Jumlah bahan di bawah stok minimum" }
+        penjualan_per_jam:
+          type: array
+          description: "Grafik 'Penjualan Hari Ini' (jam 08–20)"
+          items:
+            type: object
+            properties:
+              jam: { type: string, example: "08" }
+              total: { type: number }
+        menu_terlaris:
+          type: array
+          description: "5 menu terlaris hari ini"
+          items:
+            type: object
+            properties:
+              nama_menu: { type: string }
+              jumlah_terjual: { type: integer }
+        pesanan_terbaru:
+          type: array
+          description: "4 order terbaru"
+          items:
+            type: object
+            properties:
+              nomor_order: { type: string }
+              waktu: { type: string, format: date-time }
+              nama_pelanggan: { type: string, nullable: true }
+              ringkasan_menu: { type: string, example: "Americano ×2, Cafe Latte ×1" }
+              metode_pembayaran: { type: string, enum: [cash, qris], description: "Menggantikan kolom Status (keputusan T17)" }
+              total_bayar: { type: number }
+    ReportSeries:
+      type: object
+      properties:
+        periode: { type: string }
+        ringkasan: { $ref: '#/components/schemas/Report' }
+        grafik:
+          type: array
+          items:
+            type: object
+            properties:
+              label: { type: string }
+              penjualan: { type: number }
+              laba_kotor: { type: number }
+              laba_bersih: { type: number }
+        rekap:
+          type: array
+          description: |
+            Tabel rekap. Mingguan = per hari (Senin–Minggu). Bulanan = per minggu dalam bulan
+            (hari 1–7, 8–14, 15–21, 22–akhir bulan).
+          items:
+            type: object
+            properties:
+              periode: { type: string, example: "Senin" }
+              pesanan: { type: integer }
+              penjualan: { type: number }
+              hpp: { type: number }
+              laba_kotor: { type: number }
+              diskon: { type: number }
+              laba_bersih: { type: number }

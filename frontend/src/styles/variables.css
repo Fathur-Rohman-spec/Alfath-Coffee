@@ -1,0 +1,23 @@
+/* NFR-06: CSS memakai variabel supaya tampilan konsisten.
+   Warna diambil dari desain Figma (Login & Dashboard). */
+:root {
+  --color-primary: #0b3516;          /* hijau tua: tombol utama, panel login */
+  --color-primary-contrast: #ffffff;
+  --color-accent: #ccffc1;           /* hijau mint: menu aktif, kartu sorotan */
+  --color-bg: #f9fff8;               /* latar halaman */
+  --color-surface: #ffffff;          /* kartu, tabel */
+  --color-text: #1a1a1a;
+  --color-muted: #6b7280;
+  --color-border: #e5e7eb;
+  --color-danger: #ff3b30;           /* tombol hapus, status nonaktif */
+  --color-warning: #ff9500;          /* status diproses / stok menipis */
+  --color-success: #486e40;          /* status aktif / selesai */
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow-card: 0 1px 3px rgba(11, 53, 22, 0.08);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --font-base: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}

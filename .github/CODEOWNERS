@@ -1,0 +1,33 @@
+# Ganti @Daffa-Aryan-Purbowo .. @anggota-d dengan username GitHub masing-masing.
+# Pemilik domain = peninjau otomatis untuk berkas domainnya (lihat docs/pembagian-domain.md).
+# Aturan terakhir yang cocok menang, jadi yang spesifik ditaruh di bawah.
+
+# Bawaan: semua orang yang meninjau
+*                                         @Daffa-Aryan-Purbowo @anggota-b @anggota-c @anggota-d
+
+# Berkas bersama -> integrator memegang, tapi semua boleh meninjau
+/.github/                                 @Daffa-Aryan-Purbowo @anggota-b @anggota-c @anggota-d
+/docker-compose.yml                       @Daffa-Aryan-Purbowo @anggota-b @anggota-c @anggota-d
+/docs/openapi.yaml                        @Daffa-Aryan-Purbowo @anggota-b @anggota-c @anggota-d
+
+# D1 Akun, Pengaturan & Nota
+/backend/app/Domain/Akun/                 @Daffa-Aryan-Purbowo
+/backend/app/Domain/Pengaturan/           @Daffa-Aryan-Purbowo
+/frontend/src/features/auth/              @Daffa-Aryan-Purbowo
+/frontend/src/features/akun/              @Daffa-Aryan-Purbowo
+/frontend/src/features/pengaturan/        @Daffa-Aryan-Purbowo
+
+# D2 Menu & Kategori
+/backend/app/Domain/Menu/                 @anggota-b
+/frontend/src/features/menu/              @anggota-b
+
+# D3 Order & Pembayaran
+/backend/app/Domain/Order/                @anggota-c
+/frontend/src/features/order/             @anggota-c
+
+# D4 Stok, Laporan & Dashboard
+/backend/app/Domain/Stok/                 @anggota-d
+/backend/app/Domain/Laporan/              @anggota-d
+/frontend/src/features/stok/              @anggota-d
+/frontend/src/features/laporan/           @anggota-d
+/frontend/src/views/DashboardView.vue     @anggota-d

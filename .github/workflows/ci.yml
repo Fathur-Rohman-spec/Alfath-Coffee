@@ -1,0 +1,135 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Path filter: job berat hanya jalan jika foldernya berubah.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      backend: ${{ steps.f.outputs.backend }}
+      frontend: ${{ steps.f.outputs.frontend }}
+      api: ${{ steps.f.outputs.api }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: f
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - '.github/workflows/ci.yml'
+            frontend:
+              - 'frontend/**'
+              - '.github/workflows/ci.yml'
+            api:
+              - 'docs/openapi.yaml'
+
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: alfath_test
+          MYSQL_USER: alfath
+          MYSQL_PASSWORD: secret
+          MYSQL_ROOT_PASSWORD: root
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: alfath_test
+      DB_USERNAME: alfath
+      DB_PASSWORD: secret
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lewati jika Laravel belum ada
+        run: '[ -f artisan ] || echo "backend/artisan belum ada, langkah berikutnya dilewati."'
+      - if: hashFiles('backend/artisan') != ''
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, pdo_sqlite, sqlite3, bcmath, zip
+          coverage: none
+      - if: hashFiles('backend/artisan') != ''
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - if: hashFiles('backend/artisan') != ''
+        run: cp .env.example .env && php artisan key:generate
+      - if: hashFiles('backend/artisan') != ''
+        name: Gaya kode (Pint)
+        run: vendor/bin/pint --test
+      - if: hashFiles('backend/artisan') != ''
+        name: Migrasi
+        run: php artisan migrate --force
+      - if: hashFiles('backend/artisan') != ''
+        name: Uji
+        run: php artisan test
+
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run type-check
+      - run: npm test
+      - run: npm run build
+
+  openapi:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx --yes @redocly/cli@latest lint docs/openapi.yaml
+
+  # Satu-satunya "required check" di GitHub. Job yang dilewati dianggap lolos,
+  # sehingga PR yang hanya menyentuh satu folder tidak tertahan.
+  ci-ok:
+    name: CI OK
+    if: always()
+    needs: [changes, backend, frontend, openapi]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Periksa hasil
+        run: |
+          echo '${{ toJSON(needs) }}'
+          if [ "${{ contains(needs.*.result, 'failure') }}" = "true" ] || [ "${{ contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            exit 1
+          fi
