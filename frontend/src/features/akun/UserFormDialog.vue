@@ -113,7 +113,7 @@ async function submit() {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.4);
+  background: rgba(5, 24, 10, 0.24);
   display: grid;
   place-items: center;
   padding: var(--space-3);
@@ -122,13 +122,14 @@ async function submit() {
 .dialog {
   background: var(--color-surface);
   border-radius: var(--radius);
-  padding: var(--space-4);
+  padding: 24px;
   width: 100%;
   max-width: 440px;
   display: grid;
   gap: var(--space-3);
   max-height: 90vh;
   overflow-y: auto;
+  box-shadow: var(--shadow-float);
 }
 h2 { margin: 0; font-size: 1.125rem; }
 label { display: grid; gap: var(--space-1); font-size: 0.875rem; }

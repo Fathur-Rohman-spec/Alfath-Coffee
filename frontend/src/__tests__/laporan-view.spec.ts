@@ -154,6 +154,7 @@ describe('LaporanView', () => {
     const w = mount(LaporanView)
     await flushPromises()
     await w.findAll('button').find((b) => b.text() === 'Ekspor PDF')!.trigger('click')
+    await flushPromises()
     expect(cetak).toHaveBeenCalled()
     cetak.mockRestore()
   })

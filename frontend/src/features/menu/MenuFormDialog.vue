@@ -173,8 +173,8 @@ async function submit() {
 </template>
 
 <style scoped>
-.overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4); display: grid; place-items: center; padding: var(--space-3); z-index: 50; }
-.dialog { background: var(--color-surface); border-radius: var(--radius); padding: var(--space-4); width: 100%; max-width: 560px; display: grid; gap: var(--space-3); max-height: 92vh; overflow-y: auto; }
+.overlay { position: fixed; inset: 0; background: rgba(5, 24, 10, 0.24); display: grid; place-items: center; padding: var(--space-3); z-index: 50; }
+.dialog { background: var(--color-surface); border-radius: var(--radius); padding: 24px; width: 100%; max-width: 700px; display: grid; gap: var(--space-3); max-height: 92vh; overflow-y: auto; box-shadow: var(--shadow-float); }
 h2 { margin: 0; font-size: 1.125rem; }
 label { display: grid; gap: var(--space-1); font-size: 0.875rem; min-width: 0; }
 input:not([type='checkbox']):not([type='file']), select { min-height: 44px; width: 100%; min-width: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm); font: inherit; background: var(--color-surface); }

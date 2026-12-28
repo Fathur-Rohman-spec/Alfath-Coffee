@@ -23,4 +23,7 @@ done
 echo ">> Database siap."
 
 php artisan migrate --force
+# Publish uploaded logo/QRIS files through /storage. Keep this here because the
+# backend volume may be recreated independently from the Laravel container.
+php artisan storage:link --force 2>/dev/null || ln -sfn ../storage/app/public public/storage
 exec php artisan serve --host=0.0.0.0 --port=8000

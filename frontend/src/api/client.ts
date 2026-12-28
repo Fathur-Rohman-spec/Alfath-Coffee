@@ -4,7 +4,7 @@ const TOKEN_KEY = 'alfath_token'
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api',
-  headers: { Accept: 'application/json' },
+  headers: { Accept: 'application/json', 'Cache-Control': 'no-store, no-cache' },
 })
 
 // Keputusan tim (docs/keputusan-teknis.md): token Sanctum disimpan di localStorage.

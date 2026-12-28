@@ -1,6 +1,16 @@
 import { api } from '@/api/client'
 import type { StoreSetting } from '@/features/nota/types'
 
+export interface StoreBranding {
+  nama_toko: string
+  logo_url: string | null
+}
+
+export async function getBranding(): Promise<StoreBranding> {
+  const { data } = await api.get<{ data: StoreBranding }>('/store-branding')
+  return data.data
+}
+
 export async function getSettings(): Promise<StoreSetting> {
   const { data } = await api.get<{ data: StoreSetting }>('/store-settings')
   return data.data

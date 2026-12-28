@@ -49,6 +49,20 @@ Anggota lain cukup `git pull` setelah itu.
 
 Pintasan `make up`, `make migrate`, `make test-be`, dst. tersedia di `Makefile`.
 
+## Instalasi PWA ALFATH
+
+Di `frontend/`, jalankan `npm ci`, `npm run build`, lalu `npm run preview` untuk mencoba hasil build di localhost. Service worker hanya diaktifkan pada build production. Gunakan tombol **Download Aplikasi** di login atau bagian profil sidebar. Pada iOS gunakan Safari → Bagikan → Tambahkan ke Layar Utama. Ikon berasal dari logo ALFATH di `frontend/public/icons/`.
+
+Untuk production, layani `frontend/dist` di root domain HTTPS. Contoh dengan Caddy 2 dari direktori `frontend/`:
+
+```sh
+APP_DOMAIN=kasir.example.com BACKEND_UPSTREAM=127.0.0.1:8000 caddy run --config Caddyfile
+```
+
+Ganti domain dengan DNS server yang sebenarnya, buka port 80/443 untuk sertifikat otomatis dan gunakan upstream Laravel production yang sama dengan website. Atur `APP_URL` Laravel ke URL HTTPS tersebut, gunakan `/api` sebagai basis API frontend. `FRONTEND_DIST` dapat diisi path absolut. Gunakan origin yang sama agar sesi yang tersedia dapat divalidasi ulang. Browser tertentu, termasuk web app iOS, memisahkan penyimpanan aplikasi sehingga mungkin perlu masuk sekali di aplikasi.
+
+Publikasikan hasil build lengkap (aset terlebih dulu, `sw.js` terakhir). Jangan pasang autentikasi pada berkas PWA atau cache CDN untuk API, unggahan, HTML navigasi, dan `sw.js`. Simpan aset ber-hash versi sebelumnya selama transisi agar tab yang masih terbuka bisa menyelesaikan pekerjaan. Pengguna dapat memperbarui setelah menyimpan isian, atau menutup semua tab agar versi baru aktif pada pembukaan berikutnya.
+
 ## Tim
 
 | Domain | Anggota | GitHub |

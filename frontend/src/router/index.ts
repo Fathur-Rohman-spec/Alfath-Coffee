@@ -6,6 +6,7 @@ import { orderRoutes } from '@/features/order/routes'
 import { menuRoutes } from '@/features/menu/routes'
 import { stokRoutes } from '@/features/stok/routes'
 import { laporanRoutes } from '@/features/laporan/routes'
+import { dompetRoutes } from '@/features/dompet/routes'
 import { pengaturanRoutes } from '@/features/pengaturan/routes'
 import { akunRoutes } from '@/features/akun/routes'
 
@@ -29,6 +30,7 @@ const router = createRouter({
         ...stokRoutes,
         ...menuRoutes,
         ...laporanRoutes,
+        ...dompetRoutes,
         ...pengaturanRoutes,
         ...akunRoutes,
       ],

@@ -1,0 +1,28 @@
+{$APP_DOMAIN} {
+    root * {$FRONTEND_DIST:./dist}
+    encode zstd gzip
+
+    @server path /api /api/* /storage/* /sanctum/*
+    handle @server {
+        reverse_proxy {$BACKEND_UPSTREAM:127.0.0.1:8000} {
+            header_down Cache-Control "private, no-store"
+        }
+    }
+
+    handle /assets/* {
+        header Cache-Control "public, max-age=31536000, immutable"
+        file_server
+    }
+
+    @public path /sw.js /manifest.webmanifest /offline.html /icons/*
+    handle @public {
+        header Cache-Control "no-cache"
+        file_server
+    }
+
+    handle {
+        header Cache-Control "no-store"
+        try_files {path} /index.html
+        file_server
+    }
+}

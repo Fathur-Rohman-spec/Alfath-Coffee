@@ -4,7 +4,7 @@ import NotaDialog from '@/features/nota/NotaDialog.vue'
 import { formatRupiah } from '@/lib/format'
 import type { Order } from './types'
 
-defineProps<{ order: Order }>()
+defineProps<{ order: Order; statusCetak?: string }>()
 defineEmits<{ baru: [] }>()
 
 const lihatNota = ref(false)
@@ -31,9 +31,10 @@ const lihatNota = ref(false)
       </div>
     </dl>
 
+    <p v-if="statusCetak" role="status">{{ statusCetak }}</p>
     <div class="aksi">
       <button type="button" class="btn" @click="lihatNota = true">
-        Cetak Nota
+        Konfirmasi Cetak Nota
       </button>
       <button type="button" class="btn primary" @click="$emit('baru')">
         Pesanan Baru

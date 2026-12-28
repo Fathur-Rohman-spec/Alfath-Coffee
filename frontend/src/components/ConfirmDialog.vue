@@ -37,7 +37,7 @@ defineEmits<{ confirm: []; cancel: [] }>()
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.4);
+  background: rgba(5, 24, 10, 0.24);
   display: grid;
   place-items: center;
   padding: var(--space-3);
@@ -49,7 +49,7 @@ defineEmits<{ confirm: []; cancel: [] }>()
   padding: var(--space-4);
   width: 100%;
   max-width: 420px;
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-float);
 }
 h2 { margin: 0 0 var(--space-2); font-size: 1.125rem; }
 p { margin: 0 0 var(--space-3); color: var(--color-muted); }

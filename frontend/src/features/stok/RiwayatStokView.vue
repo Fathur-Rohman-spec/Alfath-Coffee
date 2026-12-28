@@ -47,7 +47,7 @@ onMounted(load)
 </script>
 
 <template>
-  <section>
+  <section data-reveal>
     <header class="head">
       <div>
         <h1>Riwayat Stok{{ bahan ? `: ${bahan.nama_bahan}` : '' }}</h1>

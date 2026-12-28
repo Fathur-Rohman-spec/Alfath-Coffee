@@ -176,6 +176,9 @@ h2 {
   font-size: 1.25rem;
   font-weight: 700;
   color: var(--color-primary);
+  background: #f3f4f8;
+  padding: 10px;
+  border-radius: 8px;
 }
 
 .field {
@@ -211,6 +214,9 @@ h2 {
 .kembalian {
   margin: 0;
   font-size: 1.125rem;
+  background: var(--color-accent);
+  border-radius: 8px;
+  padding: 12px;
 }
 
 .kembalian.kurang {
@@ -287,5 +293,9 @@ h2 {
 .btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+@media (max-width: 760px) {
+  .layar { grid-template-columns: 1fr; }
+  .kartu { padding: 18px; }
 }
 </style>

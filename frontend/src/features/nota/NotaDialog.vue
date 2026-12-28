@@ -4,7 +4,7 @@ import { getErrorMessage } from '@/lib/errors'
 import { fetchNota } from './api'
 import NotaPreview from './NotaPreview.vue'
 import StrukPreview from './StrukPreview.vue'
-import { printNota } from './printNota'
+import CetakNota from './CetakNota.vue'
 import type { NotaData } from './types'
 
 const props = defineProps<{ orderId: number }>()
@@ -24,15 +24,6 @@ async function muat() {
     error.value = getErrorMessage(err, 'Gagal memuat nota.')
   } finally {
     loading.value = false
-  }
-}
-
-async function cetak() {
-  if (!data.value) return
-  try {
-    await printNota(data.value)
-  } catch (err) {
-    error.value = getErrorMessage(err, 'Gagal mencetak nota.')
   }
 }
 
@@ -56,10 +47,10 @@ onMounted(muat)
         <NotaPreview v-else :toko="data.toko" :order="data.order" />
       </div>
 
-      <div class="actions">
+      <CetakNota v-if="data" :data="data" label="Cetak Nota">
         <button type="button" class="btn" @click="emit('close')">Tutup</button>
-        <button type="button" class="btn primary" :disabled="!data" @click="cetak">Cetak Nota</button>
-      </div>
+      </CetakNota>
+      <button v-else type="button" class="btn" @click="emit('close')">Tutup</button>
     </div>
   </div>
 </template>
@@ -68,7 +59,7 @@ onMounted(muat)
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.4);
+  background: rgba(5, 24, 10, 0.24);
   display: grid;
   place-items: center;
   padding: var(--space-3);
@@ -84,13 +75,11 @@ onMounted(muat)
   max-height: 92vh;
   overflow-y: auto;
   max-width: 100%;
+  box-shadow: var(--shadow-float);
 }
 h2 { margin: 0; font-size: 1.125rem; }
 .pilih { display: flex; align-items: center; gap: var(--space-2); font-size: 0.875rem; justify-self: start; }
 .kertas { border: 1px solid var(--color-border); max-width: 100%; overflow-x: auto; }
 .error { color: var(--color-danger); margin: 0; }
-.actions { display: flex; gap: var(--space-2); justify-content: flex-end; width: 100%; }
 .btn { padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--color-border); background: var(--color-surface); }
-.btn.primary { background: var(--color-primary); color: var(--color-primary-contrast); border-color: transparent; }
-.btn:disabled { opacity: 0.6; cursor: not-allowed; }
 </style>

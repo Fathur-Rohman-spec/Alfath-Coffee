@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import BarChart from '@/components/charts/BarChart.vue'
 import DonutChart from '@/components/charts/DonutChart.vue'
 import { getErrorMessage } from '@/lib/errors'
@@ -82,8 +82,35 @@ async function halaman(p: number) {
   }
 }
 
-function ekspor() {
-  window.print() // "Simpan sebagai PDF" dari dialog cetak peramban
+async function semuaTransaksi(): Promise<TransaksiOrder[]> {
+  const hasil: TransaksiOrder[] = []
+  let halamanAktif = 1
+  let halamanTerakhir = 1
+  do {
+    const response = await listTransaksi(tanggal.value, halamanAktif)
+    hasil.push(...response.data)
+    halamanTerakhir = response.meta.last_page
+    halamanAktif += 1
+  } while (halamanAktif <= halamanTerakhir)
+  return hasil
+}
+
+async function ekspor() {
+  const transaksiSebelumnya = transaksi.value
+  const metaSebelumnya = meta.value
+  try {
+    if (jenis.value === 'harian') {
+      transaksi.value = await semuaTransaksi()
+      meta.value = { ...meta.value, current_page: 1, last_page: 1, total: transaksi.value.length }
+    }
+    await nextTick()
+    window.print() // Dialog peramban menyediakan opsi "Simpan sebagai PDF".
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Gagal menyiapkan ekspor laporan.')
+  } finally {
+    transaksi.value = transaksiSebelumnya
+    meta.value = metaSebelumnya
+  }
 }
 
 function metodeLabel(m: string): string {
@@ -99,11 +126,11 @@ onMounted(muat)
 </script>
 
 <template>
-  <section>
+  <section data-reveal>
     <header class="head">
       <div>
-        <h1>Laporan</h1>
-        <p class="sub">Penjualan, HPP, dan laba. {{ periode }}</p>
+        <h1>Laporan Penjualan</h1>
+        <p class="sub">Rekap penjualan, HPP, dan laba. Hanya untuk Owner. {{ periode }}</p>
       </div>
       <button class="btn primary no-print" @click="ekspor">Ekspor PDF</button>
     </header>
@@ -175,6 +202,31 @@ onMounted(muat)
             Tunai <strong>{{ formatRupiah(ringkasan.per_metode.cash) }}</strong> · QRIS
             <strong>{{ formatRupiah(ringkasan.per_metode.qris) }}</strong>
           </p>
+        </div>
+      </div>
+
+      <div class="baris data-ekspor">
+        <div class="card">
+          <h2>Penjualan per Kategori</h2>
+          <div class="scroll">
+            <table>
+              <thead><tr><th>Kategori</th><th class="angka">Penjualan</th><th class="angka">Persentase</th></tr></thead>
+              <tbody>
+                <tr v-for="k in ringkasan.per_kategori" :key="k.kategori">
+                  <td>{{ k.kategori }}</td><td class="angka">{{ formatRupiah(k.penjualan) }}</td><td class="angka">{{ k.persen }}%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div v-if="jenis === 'harian'" class="card">
+          <h2>Penjualan per Jam</h2>
+          <div class="scroll">
+            <table>
+              <thead><tr><th>Jam</th><th class="angka">Penjualan</th></tr></thead>
+              <tbody><tr v-for="j in harian?.per_jam ?? []" :key="j.jam"><td>{{ j.jam }}</td><td class="angka">{{ formatRupiah(j.penjualan) }}</td></tr></tbody>
+            </table>
+          </div>
         </div>
       </div>
 
@@ -290,13 +342,30 @@ h2 { margin: 0; font-size: 1.0625rem; }
 .lima { grid-template-columns: repeat(5, 1fr); }
 .baris { display: grid; grid-template-columns: 3fr 2fr; gap: var(--space-3); margin-bottom: var(--space-3); }
 .sela { margin-bottom: var(--space-3); }
+.data-ekspor { margin-bottom: var(--space-3); }
 .metode { margin: 0; color: var(--color-muted); }
 table { min-width: 0; }
+.kontrol .seg { background: var(--color-surface); }
+.kontrol .seg button { min-height: 36px; padding: 6px 14px; font-size: 12px; }
+@media (max-width: 820px) {
+  .baris { grid-template-columns: 1fr; }
+  .lima { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 520px) {
+  .lima { grid-template-columns: 1fr; }
+  .kontrol { align-items: stretch; }
+  .kontrol .seg { width: 100%; }
+  .kontrol .seg button { flex: 1; }
+  .tgl { width: 100%; }
+  .tgl input { width: 100%; }
+}
 </style>
 <style>
 @media print {
   .sidebar, .no-print { display: none !important; }
   .shell { display: block !important; }
   main { padding: 0 !important; }
+  .data-ekspor { display: grid !important; }
+  .pager { display: none !important; }
 }
 </style>

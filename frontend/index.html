@@ -3,9 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Kasir Al-Fath Coffee</title>
+    <meta name="theme-color" content="#0b3516" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ALFATH" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/180.png" />
+    <style>
+      #splash { display: none; }
+      @media (display-mode: standalone) {
+        #splash { position: fixed; inset: 0; display: grid; place-items: center; background: #0b3516; z-index: 1000; }
+      }
+    </style>
+    <title>Kasir ALFATH</title>
   </head>
   <body>
+    <div id="splash"><img src="/icons/192.png" width="144" height="144" alt="Memuat ALFATH…" /></div>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

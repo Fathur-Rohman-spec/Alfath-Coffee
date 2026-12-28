@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b3516" />
+    <title>ALFATH · Tidak terhubung</title>
+    <style>
+      body { margin: 0; display: grid; place-items: center; min-height: 100vh; background: #f6fbf5; color: #172118; font: 16px/1.5 system-ui, sans-serif; }
+      main { padding: 24px; max-width: 360px; text-align: center; }
+      img { border-radius: 18px; }
+      h1 { font-size: 24px; }
+      button { font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 12px 24px; background: #0b3516; color: white; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icons/192.png" alt="ALFATH" width="88" height="88" />
+      <h1>Tidak terhubung</h1>
+      <p>Periksa koneksi internet untuk membuka ALFATH dan memuat data terbaru dari server.</p>
+      <button type="button" onclick="location.pathname === '/offline.html' ? location.replace('/') : location.reload()">Coba lagi</button>
+    </main>
+  </body>
+</html>

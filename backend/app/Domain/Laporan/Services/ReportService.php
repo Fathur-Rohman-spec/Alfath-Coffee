@@ -23,6 +23,26 @@ class ReportService
 {
     private const TANPA_KATEGORI = 'Tanpa kategori';
 
+    /** @return array{laba_kotor: int, laba_bersih: int} Dalam sen, untuk seluruh penjualan. */
+    public function labaSeluruhPeriode(): array
+    {
+        // Agregat terpisah agar subtotal dan diskon tidak berulang untuk order dengan banyak item.
+        $total = DB::table('orders')
+            ->selectRaw('SUM(subtotal) as penjualan, SUM(diskon) as diskon')
+            ->selectSub(DB::table('order_items')->selectRaw('SUM(hpp_satuan * jumlah)'), 'hpp')
+            ->first();
+
+        return self::labaSen(self::sen($total->penjualan), self::sen($total->hpp), self::sen($total->diskon));
+    }
+
+    /** @return array{laba_kotor: int, laba_bersih: int} */
+    private static function labaSen(int $penjualan, int $hpp, int $diskon): array
+    {
+        $kotor = $penjualan - $hpp;
+
+        return ['laba_kotor' => $kotor, 'laba_bersih' => $kotor - $diskon];
+    }
+
     /** @return array<string, mixed> */
     public function harian(string $tanggal): array
     {
@@ -134,8 +154,7 @@ class ReportService
             'penjualan_kotor' => self::rp($kotor),
             'diskon' => self::rp($diskon),
             'total_hpp' => self::rp($hpp),
-            'laba_kotor' => self::rp($kotor - $hpp),
-            'laba_bersih' => self::rp($kotor - $diskon - $hpp),
+            ...array_map(self::rp(...), self::labaSen($kotor, $hpp, $diskon)),
             'per_metode' => ['cash' => self::rp($metode['cash']), 'qris' => self::rp($metode['qris'])],
             'per_menu' => $this->perMenu($items),
             'per_kategori' => $this->perKategori($items),
@@ -253,23 +272,21 @@ class ReportService
         $grafik = $rekap = [];
         foreach ($kelompok as $k) {
             $j = $jumlah[$k['kunci']];
-            $labaKotor = $j['kotor'] - $j['hpp'];
-            $labaBersih = $labaKotor - $j['diskon'];
+            $laba = array_map(self::rp(...), self::labaSen($j['kotor'], $j['hpp'], $j['diskon']));
 
             $grafik[] = [
                 'label' => $k['label'],
                 'penjualan' => self::rp($j['kotor']),
-                'laba_kotor' => self::rp($labaKotor),
-                'laba_bersih' => self::rp($labaBersih),
+                ...$laba,
             ];
             $rekap[] = [
                 'periode' => $k['rekap'],
                 'pesanan' => $j['pesanan'],
                 'penjualan' => self::rp($j['kotor']),
                 'hpp' => self::rp($j['hpp']),
-                'laba_kotor' => self::rp($labaKotor),
+                'laba_kotor' => $laba['laba_kotor'],
                 'diskon' => self::rp($j['diskon']),
-                'laba_bersih' => self::rp($labaBersih),
+                'laba_bersih' => $laba['laba_bersih'],
             ];
         }
 

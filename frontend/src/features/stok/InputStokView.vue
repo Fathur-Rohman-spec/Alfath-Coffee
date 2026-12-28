@@ -98,7 +98,7 @@ onMounted(load)
 </script>
 
 <template>
-  <section>
+  <section data-reveal>
     <header class="head">
       <div>
         <h1>Input Stok</h1>

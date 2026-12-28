@@ -123,7 +123,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <section>
+  <section data-reveal>
     <header class="head">
       <div>
         <h1>Kelola Menu</h1>
@@ -238,21 +238,23 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-3); }
+ .head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); flex-wrap: wrap; margin-bottom: 28px; }
 .head-aksi { display: flex; gap: var(--space-2); }
-h1 { margin: 0; font-size: 1.5rem; }
+h1 { margin: 0; font-size: 1.75rem; line-height: 1.15; letter-spacing: -0.045em; }
 .sub { margin: var(--space-1) 0 0; color: var(--color-muted); }
 .notice { background: #fff8e1; border: 1px solid var(--color-warning); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); margin: 0 0 var(--space-3); }
 .notice a { color: var(--color-primary); font-weight: 600; }
-.card { background: var(--color-surface); border-radius: var(--radius); box-shadow: var(--shadow-card); padding: var(--space-3); display: grid; gap: var(--space-3); }
+.card { background: var(--color-surface); border: 1px solid rgba(227, 235, 225, 0.72); border-radius: var(--radius); box-shadow: var(--shadow-card); padding: 16px; display: grid; gap: var(--space-3); transition: box-shadow 180ms ease; }
+.card:hover { box-shadow: 0 12px 28px rgba(11, 53, 22, 0.09); }
 .filter { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .chip { min-height: 44px; padding: var(--space-1) var(--space-3); border-radius: 999px; border: 1px solid var(--color-border); background: var(--color-surface); }
 .chip.aktif { background: var(--color-accent); border-color: var(--color-success); color: var(--color-primary); font-weight: 600; }
-.search { min-height: 44px; margin-left: auto; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm); max-width: 260px; font: inherit; }
+.search { min-height: 40px; margin-left: auto; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); max-width: 260px; font: inherit; }
 .scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; min-width: 760px; }
-th, td { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); vertical-align: middle; }
-th { font-size: 0.8125rem; color: var(--color-muted); font-weight: 600; }
+th, td { text-align: left; padding: 12px; border-bottom: 1px solid var(--color-border); vertical-align: middle; }
+th { font-size: 0.7rem; color: var(--color-muted); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+tbody tr:hover { background: #fbfefb; }
 .angka { text-align: right; white-space: nowrap; }
 .aksi { text-align: right; white-space: nowrap; }
 .empty { text-align: center; color: var(--color-muted); }
@@ -265,6 +267,10 @@ th { font-size: 0.8125rem; color: var(--color-muted); font-weight: 600; }
 .btn { display: inline-flex; align-items: center; min-height: 44px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--color-border); background: var(--color-surface); color: inherit; text-decoration: none; }
 .btn.primary { background: var(--color-primary); color: var(--color-primary-contrast); border-color: transparent; }
 .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+@media (max-width: 720px) {
+  .head-aksi { width: 100%; }
+  .head-aksi .btn { flex: 1; justify-content: center; }
+}
 /* Tablet landscape 1024 px: rapatkan tabel agar kolom Aksi tetap terlihat tanpa menggulir. */
 @media (max-width: 1180px) {
   table { min-width: 0; font-size: 0.875rem; }

@@ -17,7 +17,7 @@
 }
 .nota * { box-sizing: border-box; }
 .nota .tengah { text-align: center; }
-.nota .logo { display: block; max-width: 30mm; max-height: 18mm; margin: 0 auto 2mm; }
+.nota .logo { display: block; max-width: 25.5mm; max-height: 15.3mm; margin: 0 auto 2mm; filter: grayscale(100%) !important; -webkit-filter: grayscale(100%) !important; }
 .nota .toko { font-size: 13px; font-weight: 700; }
 .nota .garis { border: 0; border-top: 1px dashed #000; margin: 2mm 0; }
 .nota .baris { display: flex; justify-content: space-between; gap: 2mm; }

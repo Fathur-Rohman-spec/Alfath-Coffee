@@ -95,7 +95,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <section>
+  <section data-reveal>
     <header class="head">
       <div>
         <h1>Kelola Stok</h1>

@@ -15,7 +15,10 @@ export async function printNota(data: NotaData): Promise<void> {
   const app = createApp(NotaPreview, { toko: data.toko, order: data.order })
   app.mount(host)
   // Alamat gambar relatif ("/storage/...") dijadikan absolut agar terbaca di iframe.
-  const html = host.innerHTML.replaceAll('src="/', `src="${location.origin}/`)
+  const html = host.innerHTML
+    .replaceAll('src="/', `src="${location.origin}/`)
+    // Inline filter as a fallback for print engines that omit the stylesheet filter.
+    .replaceAll('class="logo"', 'class="logo" style="filter: grayscale(100%); -webkit-filter: grayscale(100%)"')
   app.unmount()
 
   const iframe = document.createElement('iframe')

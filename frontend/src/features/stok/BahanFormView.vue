@@ -128,7 +128,7 @@ async function submit() {
 </script>
 
 <template>
-  <section>
+  <section data-reveal>
     <header class="head">
       <div>
         <h1>{{ editing ? 'Ubah Bahan' : 'Tambah Bahan' }}</h1>

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Akun\UserController;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Dompet\WalletController;
 use App\Http\Controllers\Nota\NotaController;
 use App\Http\Controllers\Pengaturan\StoreSettingController;
 use Illuminate\Support\Facades\Route;
@@ -22,6 +23,9 @@ Route::prefix('auth')->group(function () {
     });
 });
 
+// Branding publik yang diperlukan halaman login sebelum autentikasi.
+Route::get('store-branding', [StoreSettingController::class, 'branding']);
+
 Route::middleware(['auth:sanctum', 'aktif'])->group(function () {
     // Owner dan Karyawan
     Route::get('store-settings', [StoreSettingController::class, 'show']);
@@ -29,6 +33,8 @@ Route::middleware(['auth:sanctum', 'aktif'])->group(function () {
 
     // Khusus Owner
     Route::middleware('role:owner')->group(function () {
+        Route::get('wallet', [WalletController::class, 'index']);
+        Route::post('wallet/transactions', [WalletController::class, 'store']);
         Route::apiResource('users', UserController::class);
         Route::put('store-settings', [StoreSettingController::class, 'update']);
     });

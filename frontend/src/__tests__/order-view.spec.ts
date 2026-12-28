@@ -26,6 +26,9 @@ import { createOrder } from '@/features/order/api'
 import { useCartStore } from '@/features/order/cart'
 import { listCategories, listMenus } from '@/features/menu/api'
 import { getSettings } from '@/features/pengaturan/api'
+import { fetchNota } from '@/features/nota/api'
+import { hubungkanPrinter, putuskanPrinter } from '@/features/nota/bluetoothPrinter'
+import { contohOrder } from '@/features/nota/contoh'
 
 const meta = {
   current_page: 1,
@@ -192,6 +195,41 @@ describe('OrderView', () => {
     await klik(w, 'Pesanan Baru')
 
     expect(w.find('.kasir').exists()).toBe(true)
+  })
+
+  it('tidak mencetak nota otomatis setelah pembayaran berhasil', async () => {
+    const writer = { write: vi.fn(), releaseLock: vi.fn() }
+    const port = Object.assign(new EventTarget(), {
+      open: vi.fn(), close: vi.fn(), writable: { getWriter: () => writer },
+    })
+    vi.stubGlobal('navigator', { serial: { requestPort: async () => port } })
+    try {
+      await hubungkanPrinter('serial')
+      vi.mocked(createOrder).mockResolvedValue(orderTersimpan)
+      vi.mocked(fetchNota).mockResolvedValue({
+        order: contohOrder,
+        toko: {
+          nama_toko: 'ALFATH', alamat: null, kontak: null, nama_wifi: null, sandi_wifi: null,
+          teks_ucapan: null, informasi_tambahan: null, lebar_nota_mm: 58, logo_url: null, qris_gambar_url: null,
+        },
+      })
+      const w = mount(OrderView)
+      await flushPromises()
+      await w.findAll('button.menu')[0].trigger('click')
+      await klik(w, 'Simpan Pesanan')
+      await w.find('input[aria-label="Jumlah dibayar"]').setValue('20000')
+      expect(writer.write).not.toHaveBeenCalled()
+      await klik(w, 'Konfirmasi Pembayaran')
+      await flushPromises()
+      expect(fetchNota).not.toHaveBeenCalled()
+      expect(writer.write).not.toHaveBeenCalled()
+      expect(w.text()).toContain('Pesanan berhasil disimpan')
+      expect(w.text()).toContain('Konfirmasi Cetak Nota')
+      expect(createOrder).toHaveBeenCalledOnce()
+    } finally {
+      await putuskanPrinter()
+      vi.unstubAllGlobals()
+    }
   })
 
   it('QRIS memuat gambar dari pengaturan toko', async () => {

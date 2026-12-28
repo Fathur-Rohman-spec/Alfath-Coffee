@@ -93,7 +93,7 @@ onMounted(load)
 </script>
 
 <template>
-  <section>
+  <section data-reveal>
     <header class="head">
       <div>
         <h1>Kelola Users</h1>
@@ -180,15 +180,17 @@ onMounted(load)
 </template>
 
 <style scoped>
-.head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-3); }
-h1 { margin: 0; font-size: 1.5rem; }
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); flex-wrap: wrap; margin-bottom: 28px; }
+h1 { margin: 0; font-size: 1.75rem; line-height: 1.15; letter-spacing: -0.045em; }
 .sub { margin: var(--space-1) 0 0; color: var(--color-muted); }
-.card { background: var(--color-surface); border-radius: var(--radius); box-shadow: var(--shadow-card); padding: var(--space-3); display: grid; gap: var(--space-3); }
-.search { padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm); max-width: 320px; font: inherit; }
+.card { background: var(--color-surface); border: 1px solid rgba(227, 235, 225, 0.72); border-radius: var(--radius); box-shadow: var(--shadow-card); padding: 16px; display: grid; gap: var(--space-3); transition: box-shadow 180ms ease; }
+.card:hover { box-shadow: 0 12px 28px rgba(11, 53, 22, 0.09); }
+.search { min-height: 40px; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); max-width: 320px; font: inherit; }
 .scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; min-width: 560px; }
-th, td { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); }
-th { font-size: 0.8125rem; color: var(--color-muted); font-weight: 600; }
+th, td { text-align: left; padding: 12px; border-bottom: 1px solid var(--color-border); }
+th { font-size: 0.7rem; color: var(--color-muted); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+tbody tr:hover { background: #fbfefb; }
 .aksi { text-align: right; white-space: nowrap; }
 .empty { text-align: center; color: var(--color-muted); }
 .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
@@ -204,4 +206,7 @@ th { font-size: 0.8125rem; color: var(--color-muted); font-weight: 600; }
 .btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .pager { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; color: var(--color-muted); }
 .error { color: var(--color-danger); margin: 0; }
+@media (max-width: 720px) {
+  .head .btn { width: 100%; }
+}
 </style>

@@ -3,6 +3,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { listCategories, listMenus } from '@/features/menu/api'
 import type { Menu, MenuCategory } from '@/features/menu/types'
 import { getSettings } from '@/features/pengaturan/api'
+import { fetchNota } from '@/features/nota/api'
+import { cetakBluetooth, cetakOtomatis, namaPrinter } from '@/features/nota/bluetoothPrinter'
 import { getErrorMessage, getFieldErrors } from '@/lib/errors'
 import { formatRupiah } from '@/lib/format'
 import { isAxiosError } from 'axios'
@@ -123,6 +125,7 @@ const qrisUrl = ref<string | null>(null)
 const menyimpan = ref(false)
 const galatBayar = ref('')
 const hasil = ref<Order | null>(null)
+const statusCetak = ref('')
 
 /** Idempotency-Key satu percobaan; dipertahankan bila koneksi putus agar ulang tidak membuat order ganda. */
 let kunci: string | null = null
@@ -141,6 +144,7 @@ async function keBayar() {
 }
 
 async function konfirmasi(jumlahDibayar: number | null) {
+  if (menyimpan.value || tahap.value !== 'bayar') return
   menyimpan.value = true
   galatBayar.value = ''
   kunci ??= buatKunci()
@@ -158,13 +162,26 @@ async function konfirmasi(jumlahDibayar: number | null) {
 
     const pesan = Object.values(getFieldErrors(err)).flat()[0]
     galatBayar.value = pesan ?? getErrorMessage(err, 'Gagal menyimpan pesanan.')
+    return
   } finally {
     menyimpan.value = false
+  }
+
+  // Cetak hanya saat transaksi berhasil, bukan saat panel sukses dirender ulang.
+  if (!cetakOtomatis.value || !namaPrinter.value) return
+  const order = hasil.value
+  statusCetak.value = 'Mengirim nota ke printer…'
+  try {
+    await cetakBluetooth(() => fetchNota(order.id))
+    if (hasil.value === order) statusCetak.value = 'Nota dikirim ke printer.'
+  } catch {
+    if (hasil.value === order) statusCetak.value = 'Cetak otomatis gagal. Periksa printer sebelum mencetak ulang.'
   }
 }
 
 function pesananBaru() {
   hasil.value = null
+  statusCetak.value = ''
   tahap.value = 'pesan'
 }
 
@@ -175,7 +192,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <section>
+  <section data-reveal>
     <header class="head">
       <h1>Orders</h1>
       <p class="sub">
@@ -462,6 +479,7 @@ onMounted(() => {
     <SuksesPanel
       v-else-if="hasil"
       :order="hasil"
+      :status-cetak="statusCetak"
       @baru="pesananBaru"
     />
 
@@ -496,7 +514,7 @@ h2 {
 
 .kasir {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
   gap: var(--space-3);
   align-items: start;
 }
@@ -550,13 +568,15 @@ h2 {
   gap: var(--space-1);
   justify-items: start;
   text-align: left;
-  padding: var(--space-2);
+  padding: 8px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-card);
   min-height: 44px;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
+.menu:hover { transform: translateY(-2px); border-color: #b8e6b0; box-shadow: 0 8px 18px rgba(11, 53, 22, 0.1); }
 
 .menu:active {
   background: var(--color-accent);
@@ -593,7 +613,7 @@ h2 {
   background: var(--color-surface);
   border-radius: var(--radius);
   box-shadow: var(--shadow-card);
-  padding: var(--space-3);
+  padding: 16px;
   display: grid;
   gap: var(--space-2);
   position: sticky;
@@ -829,11 +849,22 @@ h2 {
 
 @media (max-width: 1180px) {
   .kasir {
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, 1fr) 330px;
   }
 
   .grid {
     grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
   }
+}
+@media (max-width: 820px) {
+  .kasir { grid-template-columns: 1fr; }
+  .panel { position: static; max-height: none; }
+  .search { margin-left: 0; max-width: none; flex: 1 1 220px; }
+}
+@media (max-width: 560px) {
+  .dua { grid-template-columns: 1fr; }
+  .line { grid-template-columns: minmax(0, 1fr) auto; }
+  .line .sub-item { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+  .pager { flex-wrap: wrap; }
 }
 </style>
