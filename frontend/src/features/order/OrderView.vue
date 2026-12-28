@@ -5,17 +5,31 @@ import type { Menu, MenuCategory } from '@/features/menu/types'
 import { getSettings } from '@/features/pengaturan/api'
 import { fetchNota } from '@/features/nota/api'
 import { cetakBluetooth, cetakOtomatis, namaPrinter } from '@/features/nota/bluetoothPrinter'
+import type { NotaData } from '@/features/nota/types'
 import { getErrorMessage, getFieldErrors } from '@/lib/errors'
 import { formatRupiah } from '@/lib/format'
+import { useAuthStore } from '@/stores/auth'
 import { isAxiosError } from 'axios'
 import { buatKunci, createOrder } from './api'
 import { useCartStore } from './cart'
+import {
+  adaSnapshotMenu,
+  ambilSnapshotKategori,
+  ambilSnapshotMenu,
+  isOffline,
+  setOfflineStatus,
+  simpanOrderOffline,
+  simpanSnapshotKategori,
+  simpanSnapshotMenu,
+  simpanSnapshotToko,
+} from './offline'
 import PembayaranPanel from './PembayaranPanel.vue'
 import PreferensiDialog from './PreferensiDialog.vue'
 import SuksesPanel from './SuksesPanel.vue'
 import type { CartLine, Order, Preferensi } from './types'
 
 const cart = useCartStore()
+const auth = useAuthStore()
 
 type Tahap = 'pesan' | 'bayar' | 'sukses'
 const tahap = ref<Tahap>('pesan')
@@ -29,10 +43,49 @@ const q = ref('')
 const page = ref(1)
 const loading = ref(false)
 const error = ref('')
+const memakaiCacheLokal = ref(false)
+
+function muatMenuDariSnapshot() {
+  const res = ambilSnapshotMenu({
+    category_id: categoryId.value ?? undefined,
+    q: q.value || undefined,
+    page: page.value,
+  })
+  menus.value = res.data
+  meta.value = res.meta
+  memakaiCacheLokal.value = true
+  if (!adaSnapshotMenu()) {
+    error.value = 'Mode offline aktif dan daftar menu lokal belum tersedia. Hubungkan internet sekali untuk memuat menu.'
+  }
+}
+
+async function simpanSemuaMenuAktif(halamanPertama: Menu[], lastPage: number) {
+  if (lastPage <= 1) {
+    simpanSnapshotMenu(halamanPertama)
+    return
+  }
+
+  try {
+    const halamanLain = await Promise.all(
+      Array.from({ length: lastPage - 1 }, (_, idx) =>
+        listMenus({ aktif: true, page: idx + 2 }),
+      ),
+    )
+    simpanSnapshotMenu([...halamanPertama, ...halamanLain.flatMap((r) => r.data)])
+  } catch {
+    simpanSnapshotMenu(halamanPertama)
+  }
+}
 
 async function muatMenu() {
   loading.value = true
   error.value = ''
+
+  if (isOffline.value) {
+    muatMenuDariSnapshot()
+    loading.value = false
+    return
+  }
 
   try {
     const res = await listMenus({
@@ -44,18 +97,49 @@ async function muatMenu() {
 
     menus.value = res.data
     meta.value = res.meta
+    memakaiCacheLokal.value = false
+
+    if (categoryId.value === null && !q.value && page.value === 1) {
+      void simpanSemuaMenuAktif(res.data, res.meta.last_page)
+    }
   } catch (err) {
-    error.value = getErrorMessage(err, 'Gagal memuat daftar menu.')
+    if ((!isAxiosError(err) || !err.response) && adaSnapshotMenu()) {
+      muatMenuDariSnapshot()
+    } else {
+      error.value = getErrorMessage(err, 'Gagal memuat daftar menu.')
+    }
   } finally {
     loading.value = false
   }
 }
 
 async function muatKategori() {
+  if (isOffline.value) {
+    categories.value = ambilSnapshotKategori()
+    return
+  }
+
   try {
-    categories.value = await listCategories()
+    const res = await listCategories()
+    categories.value = res
+    simpanSnapshotKategori(res)
   } catch (err) {
-    error.value = getErrorMessage(err, 'Gagal memuat daftar kategori.')
+    const cache = ambilSnapshotKategori()
+    if ((!isAxiosError(err) || !err.response) && cache.length > 0) {
+      categories.value = cache
+    } else {
+      error.value = getErrorMessage(err, 'Gagal memuat daftar kategori.')
+    }
+  }
+}
+
+async function muatPengaturanToko() {
+  if (isOffline.value) return
+  try {
+    const s = await getSettings()
+    if (s && typeof s === 'object') simpanSnapshotToko(s)
+  } catch {
+    /* Pengaturan offline fallback ke cache atau default. */
   }
 }
 
@@ -81,7 +165,11 @@ watch(q, () => {
   }, 300)
 })
 
-onBeforeUnmount(() => clearTimeout(timer))
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  window.removeEventListener('online', saatOnline)
+  window.removeEventListener('offline', saatOffline)
+})
 
 // ---------- Daftar pesanan ----------
 const diskonTeks = ref(cart.diskon ? String(cart.diskon) : '')
@@ -118,29 +206,73 @@ function ringkasPreferensi(l: CartLine): string {
   return b.join(' · ')
 }
 
-const bisaLanjut = computed(() => cart.lines.length > 0 && cart.diskonValid)
+const qrisTerblokirOffline = computed(() => isOffline.value && cart.metode === 'qris')
+const bisaLanjut = computed(
+  () => cart.lines.length > 0 && cart.diskonValid && !qrisTerblokirOffline.value,
+)
 
 // ---------- Pembayaran ----------
 const qrisUrl = ref<string | null>(null)
 const menyimpan = ref(false)
 const galatBayar = ref('')
 const hasil = ref<Order | null>(null)
+const notaOffline = ref<NotaData | null>(null)
 const statusCetak = ref('')
+const bisaSimpanOffline = ref(false)
 
 /** Idempotency-Key satu percobaan; dipertahankan bila koneksi putus agar ulang tidak membuat order ganda. */
 let kunci: string | null = null
 
 async function keBayar() {
   galatBayar.value = ''
+  bisaSimpanOffline.value = false
   tahap.value = 'bayar'
 
-  if (cart.metode === 'qris' && qrisUrl.value === null) {
+  if (cart.metode === 'qris' && qrisUrl.value === null && !isOffline.value) {
     try {
-      qrisUrl.value = (await getSettings()).qris_gambar_url
+      const s = await getSettings()
+      if (s) {
+        simpanSnapshotToko(s)
+        qrisUrl.value = s.qris_gambar_url
+      }
     } catch {
       /* Peringatan gambar QRIS belum ada sudah cukup; kasir tetap bisa memilih tunai. */
     }
   }
+}
+
+async function cetakSetelahSukses(order: Order, notaLokal: NotaData | null) {
+  if (!cetakOtomatis.value || !namaPrinter.value) return
+  statusCetak.value = 'Mengirim nota ke printer…'
+  try {
+    await cetakBluetooth(notaLokal ?? (() => fetchNota(order.id)))
+    if (hasil.value === order) statusCetak.value = 'Nota dikirim ke printer.'
+  } catch {
+    if (hasil.value === order) statusCetak.value = 'Cetak otomatis gagal. Periksa printer sebelum mencetak ulang.'
+  }
+}
+
+async function simpanAntreanLokal(jumlahDibayar: number | null) {
+  if (cart.metode !== 'cash' || jumlahDibayar === null) return
+  const tersimpan = simpanOrderOffline({
+    kunci: kunci ?? buatKunci(),
+    lines: cart.lines,
+    input: cart.buatInput(jumlahDibayar),
+    subtotal: cart.subtotal,
+    diskon: cart.diskon,
+    total: cart.total,
+    jumlahDibayar,
+    kasirId: auth.user?.id ?? null,
+    kasirNama: auth.user?.nama ?? 'Kasir',
+  })
+  kunci = null
+  bisaSimpanOffline.value = false
+  hasil.value = tersimpan.order
+  notaOffline.value = tersimpan.nota
+  cart.reset()
+  diskonTeks.value = ''
+  tahap.value = 'sukses'
+  await cetakSetelahSukses(tersimpan.order, tersimpan.nota)
 }
 
 async function konfirmasi(jumlahDibayar: number | null) {
@@ -149,16 +281,36 @@ async function konfirmasi(jumlahDibayar: number | null) {
   galatBayar.value = ''
   kunci ??= buatKunci()
 
+  if (isOffline.value) {
+    try {
+      if (cart.metode !== 'cash' || jumlahDibayar === null) {
+        galatBayar.value = 'Pembayaran QRIS tidak tersedia saat offline. Pilih Tunai.'
+        return
+      }
+      await simpanAntreanLokal(jumlahDibayar)
+      return
+    } finally {
+      menyimpan.value = false
+    }
+  }
+
   try {
     hasil.value = await createOrder(cart.buatInput(jumlahDibayar), kunci)
+    notaOffline.value = null
     kunci = null
+    bisaSimpanOffline.value = false
     cart.reset()
     diskonTeks.value = ''
     tahap.value = 'sukses'
   } catch (err) {
     // Server menjawab = isi permintaan perlu diperbaiki, jadi percobaan berikutnya memakai kunci baru.
     // Tanpa jawaban (koneksi putus) = kunci sama dipakai lagi agar tidak membuat order ganda.
-    if (isAxiosError(err) && err.response) kunci = null
+    if (isAxiosError(err) && err.response) {
+      kunci = null
+      bisaSimpanOffline.value = false
+    } else if (cart.metode === 'cash') {
+      bisaSimpanOffline.value = true
+    }
 
     const pesan = Object.values(getFieldErrors(err)).flat()[0]
     galatBayar.value = pesan ?? getErrorMessage(err, 'Gagal menyimpan pesanan.')
@@ -167,27 +319,37 @@ async function konfirmasi(jumlahDibayar: number | null) {
     menyimpan.value = false
   }
 
-  // Cetak hanya saat transaksi berhasil, bukan saat panel sukses dirender ulang.
-  if (!cetakOtomatis.value || !namaPrinter.value) return
-  const order = hasil.value
-  statusCetak.value = 'Mengirim nota ke printer…'
-  try {
-    await cetakBluetooth(() => fetchNota(order.id))
-    if (hasil.value === order) statusCetak.value = 'Nota dikirim ke printer.'
-  } catch {
-    if (hasil.value === order) statusCetak.value = 'Cetak otomatis gagal. Periksa printer sebelum mencetak ulang.'
-  }
+  await cetakSetelahSukses(hasil.value, null)
 }
 
 function pesananBaru() {
   hasil.value = null
+  notaOffline.value = null
   statusCetak.value = ''
+  bisaSimpanOffline.value = false
   tahap.value = 'pesan'
 }
 
+function saatOnline() {
+  setOfflineStatus(false)
+  if (tahap.value === 'pesan' && memakaiCacheLokal.value) {
+    void muatMenu()
+    void muatKategori()
+    void muatPengaturanToko()
+  }
+}
+
+function saatOffline() {
+  setOfflineStatus(true)
+}
+
 onMounted(() => {
-  muatMenu()
-  muatKategori()
+  setOfflineStatus(typeof navigator !== 'undefined' && navigator.onLine === false)
+  window.addEventListener('online', saatOnline)
+  window.addEventListener('offline', saatOffline)
+  void muatMenu()
+  void muatKategori()
+  void muatPengaturanToko()
 })
 </script>
 
@@ -231,6 +393,10 @@ onMounted(() => {
             placeholder="Cari menu"
           />
         </div>
+
+        <p v-if="memakaiCacheLokal && !error" class="cache-info" role="status">
+          Menampilkan katalog menu tersimpan lokal (mode offline).
+        </p>
 
         <p v-if="error" class="error">{{ error }}</p>
 
@@ -418,6 +584,10 @@ onMounted(() => {
           </div>
         </div>
 
+        <small v-if="qrisTerblokirOffline" class="error" role="alert">
+          Pembayaran QRIS membutuhkan koneksi internet. Pilih Tunai saat mode offline.
+        </small>
+
         <label class="field">
           <span>Diskon (Rp)</span>
 
@@ -471,7 +641,10 @@ onMounted(() => {
       :qris-url="qrisUrl"
       :busy="menyimpan"
       :error="galatBayar"
+      :offline="isOffline"
+      :bisa-simpan-offline="bisaSimpanOffline"
       @konfirmasi="konfirmasi"
+      @simpan-offline="simpanAntreanLokal"
       @kembali="tahap = 'pesan'"
     />
 
@@ -480,6 +653,7 @@ onMounted(() => {
       v-else-if="hasil"
       :order="hasil"
       :status-cetak="statusCetak"
+      :nota-offline="notaOffline"
       @baru="pesananBaru"
     />
 
@@ -845,6 +1019,15 @@ h2 {
 .error {
   color: var(--color-danger);
   margin: 0;
+}
+
+.cache-info {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: #fff8e1;
+  border: 1px solid var(--color-warning);
+  font-size: 0.875rem;
 }
 
 @media (max-width: 1180px) {

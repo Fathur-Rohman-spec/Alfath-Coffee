@@ -38,6 +38,8 @@ tingkat_es: Tingkat | null
   metode_pembayaran: Metode
   /** Wajib untuk cash; QRIS = total (server mengabaikannya). */
   jumlah_dibayar: number | null
+  /** Waktu transaksi asli saat dibuat offline (ISO 8601). */
+  waktu_transaksi?: string
 }
 
 /** Respons order dari server (subset yang dipakai halaman kasir). */
@@ -52,4 +54,6 @@ export interface Order {
   jumlah_dibayar: number
   kembalian: number
   created_at: string
+  /** Penanda lokal bahwa transaksi masih menunggu sinkronisasi ke server. */
+  is_offline?: boolean
 }

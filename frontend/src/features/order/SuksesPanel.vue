@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import NotaDialog from '@/features/nota/NotaDialog.vue'
+import type { NotaData } from '@/features/nota/types'
 import { formatRupiah } from '@/lib/format'
 import type { Order } from './types'
 
-defineProps<{ order: Order; statusCetak?: string }>()
+defineProps<{ order: Order; statusCetak?: string; notaOffline?: NotaData | null }>()
 defineEmits<{ baru: [] }>()
 
 const lihatNota = ref(false)
@@ -13,8 +14,11 @@ const lihatNota = ref(false)
 <template>
   <section class="kartu">
     <div class="ikon" aria-hidden="true">✓</div>
-    <h2>Pesanan berhasil disimpan</h2>
+    <h2>{{ order.is_offline ? 'Pesanan disimpan secara offline' : 'Pesanan berhasil disimpan' }}</h2>
     <p class="nomor">#{{ order.nomor_order }}</p>
+    <p v-if="order.is_offline" class="offline-info" role="status">
+      Nota sementara lokal. Transaksi masuk antrean dan akan disinkronkan otomatis saat kembali online.
+    </p>
 
     <dl class="rincian">
       <div>
@@ -44,6 +48,7 @@ const lihatNota = ref(false)
     <NotaDialog
       v-if="lihatNota"
       :order-id="order.id"
+      :nota-offline="notaOffline"
       @close="lihatNota = false"
     />
   </section>
@@ -83,6 +88,15 @@ h2 {
   font-size: 1.75rem;
   font-weight: 700;
   color: var(--color-primary);
+}
+
+.offline-info {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: #fff8e1;
+  border: 1px solid var(--color-warning);
+  font-size: 0.875rem;
 }
 
 .rincian {

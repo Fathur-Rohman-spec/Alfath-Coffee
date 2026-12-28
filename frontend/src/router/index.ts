@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { isAxiosError } from 'axios'
 import { useAuthStore } from '@/stores/auth'
 import { tokenStore } from '@/api/client'
 import { authRoutes } from '@/features/auth/routes'
@@ -42,7 +43,14 @@ const router = createRouter({
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
   if (!auth.isLoggedIn && tokenStore.get()) {
-    try { await auth.fetchMe() } catch { /* 401 ditangani interceptor */ }
+    try {
+      await auth.fetchMe()
+    } catch (err) {
+      // Saat offline (tanpa respons server), izinkan lanjut memakai profil cache agar kasir offline tetap bisa dibuka.
+      if (!isAxiosError(err) || !err.response) {
+        auth.muatDariCache()
+      }
+    }
   }
   if (to.meta.requiresAuth && !auth.isLoggedIn) return { name: 'login' }
   if (to.matched.some((r) => r.meta.requiresOwner) && !auth.isOwner) return { name: 'dashboard' }

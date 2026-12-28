@@ -8,6 +8,7 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Services\OrderService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -371,5 +372,31 @@ class OrderServiceTest extends TestCase
 
         $this->assertNotSame($a->id, $c->id);
         $this->assertDatabaseCount('orders', 2);
+    }
+
+    public function test_idempotensi_disimpan_permanen_di_database_meski_cache_kosong(): void
+    {
+        $kunciPanjang = str_repeat('k', 220);
+
+        $a = $this->service->simpan($this->kasir, $this->isian(), $kunciPanjang);
+
+        Cache::flush();
+
+        $b = $this->service->simpan($this->kasir, $this->isian(), $kunciPanjang);
+
+        $this->assertSame($a->id, $b->id);
+        $this->assertNotNull($a->idempotency_key);
+        $this->assertDatabaseCount('orders', 1);
+    }
+
+    public function test_waktu_transaksi_offline_tercatat_pada_created_at(): void
+    {
+        $waktu = now()->subDays(2)->setTime(14, 15, 0);
+
+        $order = $this->service->simpan($this->kasir, $this->isian([
+            'waktu_transaksi' => $waktu->toIso8601String(),
+        ]), 'offline-time-1');
+
+        $this->assertSame($waktu->toDateTimeString(), $order->created_at?->toDateTimeString());
     }
 }

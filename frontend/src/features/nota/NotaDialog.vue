@@ -7,7 +7,7 @@ import StrukPreview from './StrukPreview.vue'
 import CetakNota from './CetakNota.vue'
 import type { NotaData } from './types'
 
-const props = defineProps<{ orderId: number }>()
+const props = defineProps<{ orderId: number; notaOffline?: NotaData | null }>()
 const emit = defineEmits<{ close: [] }>()
 
 const data = ref<NotaData | null>(null)
@@ -18,6 +18,11 @@ const tampilStruk = ref(false)
 async function muat() {
   loading.value = true
   error.value = ''
+  if (props.notaOffline) {
+    data.value = props.notaOffline
+    loading.value = false
+    return
+  }
   try {
     data.value = await fetchNota(props.orderId)
   } catch (err) {

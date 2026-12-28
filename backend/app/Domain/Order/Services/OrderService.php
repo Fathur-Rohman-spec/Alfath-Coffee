@@ -5,6 +5,8 @@ namespace App\Domain\Order\Services;
 use App\Domain\Menu\Models\Menu;
 use App\Domain\Order\Models\Order;
 use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -41,30 +43,45 @@ class OrderService
      */
     public function simpan(User $kasir, array $data, ?string $kunci = null): Order
     {
-        if ($kunci === null || $kunci === '') {
+        $kunci = $this->normalisasiKunci($kunci);
+
+        if ($kunci === null) {
             return $this->buat($kasir, $data);
         }
 
-        $cacheKey = 'order-idempotency:'.$kasir->id.':'.sha1($kunci);
+        $lama = $this->cariIdempoten($kasir, $kunci);
 
-        return Cache::lock($cacheKey.':lock', 10)->block(5, function () use ($kasir, $data, $cacheKey) {
-            $idLama = Cache::get($cacheKey);
+        if ($lama) {
+            return $lama;
+        }
 
-            if ($idLama && ($lama = Order::with('items')->find($idLama))) {
+        $lockKey = 'order-idempotency:'.$kasir->id.':'.sha1($kunci).':lock';
+
+        return Cache::lock($lockKey, 10)->block(5, function () use ($kasir, $data, $kunci) {
+            $lama = $this->cariIdempoten($kasir, $kunci);
+
+            if ($lama) {
                 return $lama;
             }
 
-            $order = $this->buat($kasir, $data);
-            Cache::put($cacheKey, $order->id, now()->addHours(6));
+            try {
+                return $this->buat($kasir, $data, $kunci);
+            } catch (UniqueConstraintViolationException $e) {
+                $lama = $this->cariIdempoten($kasir, $kunci);
 
-            return $order;
+                if ($lama) {
+                    return $lama;
+                }
+
+                throw $e;
+            }
         });
     }
 
     /**
      * @param  array<string, mixed>  $data
      */
-    private function buat(User $kasir, array $data): Order
+    private function buat(User $kasir, array $data, ?string $kunci = null): Order
     {
         $items = $data['items'];
 
@@ -139,9 +156,22 @@ class OrderService
             $dibayar = $total;
         }
 
-        return DB::transaction(function () use ($kasir, $data, $baris, $subtotal, $diskon, $total, $dibayar) {
-            $order = Order::create([
+        $waktuTransaksi = null;
+
+        if (! empty($data['waktu_transaksi'])) {
+            $waktuTransaksi = Carbon::parse($data['waktu_transaksi'])
+                ->timezone(config('app.timezone'));
+            $sekarang = now();
+
+            if ($waktuTransaksi->gt($sekarang)) {
+                $waktuTransaksi = $sekarang;
+            }
+        }
+
+        return DB::transaction(function () use ($kasir, $data, $kunci, $waktuTransaksi, $baris, $subtotal, $diskon, $total, $dibayar) {
+            $order = new Order([
                 'kasir_id' => $kasir->id,
+                'idempotency_key' => $kunci,
                 'nama_kasir' => $kasir->nama,
                 'nama_pelanggan' => $this->kosongJadiNull($data['nama_pelanggan'] ?? null),
                 'catatan' => $this->kosongJadiNull($data['catatan'] ?? null),
@@ -154,15 +184,47 @@ class OrderService
                 'kembalian' => ($dibayar - $total) / 100,
             ]);
 
+            if ($waktuTransaksi !== null) {
+                $order->created_at = $waktuTransaksi;
+                $order->updated_at = $waktuTransaksi;
+            }
+
+            $order->save();
+
             // Nomor order dari id yang sudah pasti unik (T19).
-            $order->update([
-                'nomor_order' => 'A'.str_pad((string) $order->id, 3, '0', STR_PAD_LEFT),
-            ]);
+            Order::withoutTimestamps(function () use ($order) {
+                $order->update([
+                    'nomor_order' => 'A'.str_pad((string) $order->id, 3, '0', STR_PAD_LEFT),
+                ]);
+            });
 
             $order->items()->createMany($baris);
 
             return $order->load('items');
         });
+    }
+
+    private function cariIdempoten(User $kasir, string $kunci): ?Order
+    {
+        return Order::with('items')
+            ->where('kasir_id', $kasir->id)
+            ->where('idempotency_key', $kunci)
+            ->first();
+    }
+
+    private function normalisasiKunci(?string $kunci): ?string
+    {
+        if ($kunci === null) {
+            return null;
+        }
+
+        $kunci = trim($kunci);
+
+        if ($kunci === '') {
+            return null;
+        }
+
+        return strlen($kunci) > 191 ? 'sha256:'.hash('sha256', $kunci) : $kunci;
     }
 
     private function sen(mixed $nilai): int

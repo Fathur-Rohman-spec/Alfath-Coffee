@@ -1,5 +1,5 @@
 # Jalankan dengan `make <target>`. Tanpa make: lihat perintah docker compose di README.
-.PHONY: setup up down logs migrate fresh test-be test-fe shell-be
+.PHONY: setup up down logs migrate fresh test-be test-fe shell-be backup
 
 setup:
 	test -f .env || cp .env.example .env
@@ -28,3 +28,6 @@ test-fe:
 
 shell-be:
 	docker compose exec backend sh
+
+backup:
+	docker compose exec backup /bin/sh /usr/local/bin/backup-db.sh --once

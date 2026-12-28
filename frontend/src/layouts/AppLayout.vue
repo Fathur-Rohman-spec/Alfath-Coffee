@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import SidebarIcon from '@/components/SidebarIcon.vue'
 import CoffeeLogo from '@/components/CoffeeLogo.vue'
 import InstallApp from '@/components/InstallApp.vue'
+import { simpanSnapshotToko } from '@/features/order/offline'
 import { getSettings } from '@/features/pengaturan/api'
 
 const auth = useAuthStore()
@@ -44,7 +45,11 @@ watch(() => route.fullPath, tutupMobile)
 
 async function muatLogo() {
   try {
-    logoUrl.value = (await getSettings()).logo_url
+    const s = await getSettings()
+    if (s) {
+      simpanSnapshotToko(s)
+      logoUrl.value = s.logo_url
+    }
   } catch {
     // Logo Figma tetap menjadi fallback bila pengaturan belum tersedia.
   }

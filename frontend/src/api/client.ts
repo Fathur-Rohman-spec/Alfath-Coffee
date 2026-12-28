@@ -1,6 +1,7 @@
 import axios from 'axios'
 
 const TOKEN_KEY = 'alfath_token'
+const USER_CACHE_KEY = 'alfath_user'
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api',
@@ -11,7 +12,10 @@ export const api = axios.create({
 export const tokenStore = {
   get: () => localStorage.getItem(TOKEN_KEY),
   set: (t: string) => localStorage.setItem(TOKEN_KEY, t),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
+  clear: () => {
+    localStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(USER_CACHE_KEY)
+  },
 }
 
 api.interceptors.request.use((config) => {

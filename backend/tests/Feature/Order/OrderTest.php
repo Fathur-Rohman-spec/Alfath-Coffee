@@ -6,7 +6,9 @@ use App\Domain\Menu\Models\Menu;
 use App\Domain\Menu\Models\MenuCategory;
 use App\Domain\Order\Models\Order;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -299,6 +301,43 @@ class OrderTest extends TestCase
         )->assertCreated();
 
         $this->assertDatabaseCount('orders', 2);
+    }
+
+    public function test_idempotensi_tetap_bertahan_saat_cache_dihapus_dan_mendukung_waktu_transaksi_offline(): void
+    {
+        $this->kasir();
+
+        $waktuOffline = now()->subHours(8)->startOfSecond()->toIso8601String();
+        $header = ['Idempotency-Key' => 'offline-sync-uuid-1'];
+
+        $a = $this->postJson('/api/orders', $this->isian([
+            'waktu_transaksi' => $waktuOffline,
+        ]), $header)->assertCreated();
+
+        // Simulasikan cache kedaluwarsa/terhapus (> 6 jam).
+        Cache::flush();
+
+        $b = $this->postJson('/api/orders', $this->isian([
+            'waktu_transaksi' => $waktuOffline,
+        ]), $header)->assertCreated();
+
+        $this->assertSame($a->json('data.id'), $b->json('data.id'));
+        $this->assertSame(
+            Carbon::parse($waktuOffline)->toIso8601String(),
+            $a->json('data.created_at')
+        );
+        $this->assertDatabaseCount('orders', 1);
+    }
+
+    public function test_waktu_transaksi_di_masa_depan_ditolak(): void
+    {
+        $this->kasir();
+
+        $this->postJson('/api/orders', $this->isian([
+            'waktu_transaksi' => now()->addHour()->toIso8601String(),
+        ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('waktu_transaksi');
     }
 
     public function test_daftar_order_dengan_filter_tanggal_dan_kasir(): void

@@ -3,14 +3,20 @@ import { computed, ref } from 'vue'
 import { formatRupiah } from '@/lib/format'
 import { useCartStore } from './cart'
 
-defineProps<{
+const props = defineProps<{
   /** Alamat gambar QRIS toko (GET /store-settings); null bila Owner belum mengunggah. */
   qrisUrl: string | null
   busy: boolean
   error: string
+  offline?: boolean
+  bisaSimpanOffline?: boolean
 }>()
 
-const emit = defineEmits<{ konfirmasi: [jumlahDibayar: number | null]; kembali: [] }>()
+const emit = defineEmits<{
+  konfirmasi: [jumlahDibayar: number | null]
+  simpanOffline: [jumlahDibayar: number | null]
+  kembali: []
+}>()
 
 const cart = useCartStore()
 const teks = ref('') // hanya angka, supaya mudah diketik di tablet
@@ -28,10 +34,15 @@ function isi(nilai: number) {
   teks.value = String(nilai)
 }
 
-const bisaKonfirmasi = computed(() => cart.metode === 'qris' || cukup.value)
+const bisaKonfirmasi = computed(() => (cart.metode === 'qris' ? !props.offline : cukup.value))
 
 function konfirmasi() {
   emit('konfirmasi', cart.metode === 'cash' ? dibayar.value : null)
+}
+
+function simpanOffline() {
+  if (!cukup.value || cart.metode !== 'cash') return
+  emit('simpanOffline', dibayar.value)
 }
 </script>
 
@@ -82,10 +93,18 @@ function konfirmasi() {
             Uang kurang {{ formatRupiah((sen(cart.total) - sen(dibayar)) / 100) }}
           </template>
         </p>
+
+        <p v-if="offline" class="peringatan" role="status">
+          Mode offline aktif: transaksi tunai akan disimpan ke antrean lokal dengan nota sementara dan disinkronkan saat kembali online.
+        </p>
       </template>
 
       <template v-else>
-        <div v-if="qrisUrl" class="qris">
+        <p v-if="offline" class="peringatan" role="alert">
+          Pembayaran QRIS tidak tersedia saat offline karena memerlukan koneksi ke server. Kembali dan pilih Tunai untuk transaksi offline.
+        </p>
+
+        <div v-else-if="qrisUrl" class="qris">
           <img :src="qrisUrl" alt="QRIS toko" />
           <p>Scan untuk membayar <strong>{{ formatRupiah(cart.total) }}</strong></p>
           <p class="kecil">
@@ -105,12 +124,21 @@ function konfirmasi() {
           Kembali
         </button>
         <button
+          v-if="bisaSimpanOffline && !offline && cart.metode === 'cash' && cukup"
+          type="button"
+          class="btn"
+          :disabled="busy"
+          @click="simpanOffline"
+        >
+          Simpan ke Antrean Offline
+        </button>
+        <button
           type="button"
           class="btn primary"
           :disabled="busy || !bisaKonfirmasi"
           @click="konfirmasi"
         >
-          {{ busy ? 'Menyimpan…' : 'Konfirmasi Pembayaran' }}
+          {{ busy ? 'Menyimpan…' : offline && cart.metode === 'cash' ? 'Simpan Offline' : 'Konfirmasi Pembayaran' }}
         </button>
       </div>
     </section>

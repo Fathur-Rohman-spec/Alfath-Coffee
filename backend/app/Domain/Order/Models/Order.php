@@ -21,6 +21,7 @@ class Order extends Model
     protected $fillable = [
         'nomor_order',
         'kasir_id',
+        'idempotency_key',
         'nama_kasir',
         'nama_pelanggan',
         'catatan',

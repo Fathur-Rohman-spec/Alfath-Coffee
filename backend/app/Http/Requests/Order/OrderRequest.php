@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Order;
 
+use Carbon\Carbon;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 
 /** Validasi bentuk isian saja. Aturan bisnis ada di OrderService. */
@@ -36,6 +38,25 @@ class OrderRequest extends FormRequest
                 'min:0',
                 'max:999999999999',
             ],
+            'waktu_transaksi' => [
+                'nullable',
+                'date',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (! is_string($value)) {
+                        return;
+                    }
+
+                    try {
+                        $waktu = Carbon::parse($value);
+                    } catch (\Throwable) {
+                        return;
+                    }
+
+                    if ($waktu->gt(now()->addMinutes(5))) {
+                        $fail('Waktu transaksi tidak boleh di masa depan.');
+                    }
+                },
+            ],
         ];
     }
 
@@ -54,6 +75,7 @@ class OrderRequest extends FormRequest
             'metode_pembayaran.required' => 'Pilih metode pembayaran.',
             'metode_pembayaran.in' => 'Metode pembayaran hanya Tunai atau QRIS.',
             'jumlah_dibayar.required_if' => 'Jumlah dibayar wajib diisi untuk pembayaran tunai.',
+            'waktu_transaksi.date' => 'Format waktu transaksi tidak valid.',
         ];
     }
 }

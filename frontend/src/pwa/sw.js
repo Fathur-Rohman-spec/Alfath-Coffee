@@ -31,10 +31,10 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (req.mode === 'navigate') {
-    // Jangan simpan HTML halaman, URL berparameter, atau data pengguna.
+    // Selalu utamakan jaringan saat online; bila offline, layani app shell (/index.html) agar mode kasir offline tetap berjalan.
     event.respondWith(fetch(req, { cache: 'no-store' }).catch(async () => {
       const cache = await caches.open(versi)
-      return (await cache.match('/offline.html')) || Response.error()
+      return (await cache.match('/index.html')) || (await cache.match('/offline.html')) || Response.error()
     }))
   } else if (!url.search && aset.has(url.pathname)) {
     event.respondWith(caches.open(versi).then(async (cache) => (await cache.match(req)) || fetch(req)))

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import LineChart from '@/components/charts/LineChart.vue'
 import { getErrorMessage } from '@/lib/errors'
@@ -17,7 +17,8 @@ const loading = ref(true)
 const titikGrafik = computed(() => (data.value?.penjualan_per_jam ?? []).map((j) => ({ label: j.jam, value: j.total })))
 const nama = computed(() => auth.user?.nama ?? '')
 
-onMounted(async () => {
+async function muat() {
+  error.value = ''
   try {
     data.value = await getDashboard()
   } catch (err) {
@@ -25,6 +26,15 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+}
+
+onMounted(() => {
+  void muat()
+  window.addEventListener('alfath:orders-synced', muat)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('alfath:orders-synced', muat)
 })
 </script>
 

@@ -15,7 +15,7 @@ function pwa(): Plugin {
       const worker = readFileSync('src/pwa/sw.js', 'utf8')
       const publik = ['/offline.html', '/manifest.webmanifest', ...readdirSync('public/icons').map((file) => `/icons/${file}`)]
       const aset = Object.keys(bundle).filter((file) => /^assets\/.*\.(js|css)$/.test(file)).map((file) => `/${file}`)
-      const daftar = [...publik, ...aset].sort()
+      const daftar = ['/index.html', ...publik, ...aset].sort()
       const hash = createHash('sha256').update(worker).update(readFileSync('index.html')).update(JSON.stringify(daftar))
       for (const file of publik) hash.update(readFileSync(`public${file}`))
       this.emitFile({

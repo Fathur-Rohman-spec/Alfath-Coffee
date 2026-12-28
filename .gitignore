@@ -13,3 +13,6 @@ Thumbs.db
 # sementara
 .bootstrap-tmp/
 *.log
+
+# dump backup database lokal
+/backups/

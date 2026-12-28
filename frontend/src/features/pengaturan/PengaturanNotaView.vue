@@ -4,6 +4,7 @@ import NotaPreview from '@/features/nota/NotaPreview.vue'
 import { contohOrder } from '@/features/nota/contoh'
 import CetakNota from '@/features/nota/CetakNota.vue'
 import type { StoreSetting } from '@/features/nota/types'
+import { simpanSnapshotToko } from '@/features/order/offline'
 import { getErrorMessage, getFieldErrors, type FieldErrors } from '@/lib/errors'
 import { getSettings, saveSettings } from './api'
 
@@ -102,7 +103,9 @@ async function simpan() {
   if (qrisFile.value) body.append('qris_gambar', qrisFile.value)
 
   try {
-    isi(await saveSettings(body))
+    const saved = await saveSettings(body)
+    simpanSnapshotToko(saved)
+    isi(saved)
     message.value = 'Pengaturan nota tersimpan.'
     window.dispatchEvent(new CustomEvent('alfath:store-settings-updated', { detail: { logo_url: server.value?.logo_url ?? null } }))
   } catch (err) {

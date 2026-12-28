@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import BarChart from '@/components/charts/BarChart.vue'
 import DonutChart from '@/components/charts/DonutChart.vue'
 import { getErrorMessage } from '@/lib/errors'
@@ -85,7 +85,7 @@ async function halaman(p: number) {
 async function semuaTransaksi(): Promise<TransaksiOrder[]> {
   const hasil: TransaksiOrder[] = []
   let halamanAktif = 1
-  let halamanTerakhir = 1
+  let halamanTerakhir: number
   do {
     const response = await listTransaksi(tanggal.value, halamanAktif)
     hasil.push(...response.data)
@@ -122,7 +122,13 @@ function menuOrder(t: TransaksiOrder): string {
 }
 
 watch([jenis, tanggal, bulan], muat)
-onMounted(muat)
+onMounted(() => {
+  void muat()
+  window.addEventListener('alfath:orders-synced', muat)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('alfath:orders-synced', muat)
+})
 </script>
 
 <template>
