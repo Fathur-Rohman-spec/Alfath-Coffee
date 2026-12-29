@@ -1,0 +1,32 @@
+FROM php:8.4-fpm-bookworm
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends nginx supervisor unzip libzip-dev \
+ && docker-php-ext-install pdo_mysql zip bcmath pcntl \
+ && php --ri 'Zend OPcache' >/dev/null \
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -f /etc/nginx/sites-enabled/default
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /var/www/html
+
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --no-interaction --prefer-dist
+
+COPY . .
+
+RUN mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+ && composer dump-autoload --optimize --no-dev --no-scripts \
+ && php artisan package:discover --ansi \
+ && chown -R www-data:www-data storage bootstrap/cache
+
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+COPY docker/php.prod.ini /usr/local/etc/php/conf.d/99-alfath-prod.ini
+COPY docker/nginx.prod.conf /etc/nginx/conf.d/alfath.conf
+COPY docker/supervisord.prod.conf /etc/supervisor/conf.d/alfath.conf
+COPY docker/entrypoint.prod.sh /usr/local/bin/entrypoint.prod.sh
+RUN chmod +x /usr/local/bin/entrypoint.prod.sh
+
+EXPOSE 8000
+ENTRYPOINT ["/usr/local/bin/entrypoint.prod.sh"]

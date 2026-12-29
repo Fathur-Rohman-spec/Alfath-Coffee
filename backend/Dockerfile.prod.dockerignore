@@ -1,0 +1,12 @@
+vendor
+node_modules
+.env
+.env.*
+storage
+bootstrap/cache
+public/storage
+public/hot
+database/*.sqlite*
+*.sql
+*.sql.gz
+.phpunit.result.cache
